@@ -1,0 +1,7 @@
+/target
+.cache
+.vscode
+build
+devel
+.catkin_workspace
+/bridge_ws/src/CMakeLists.txt
