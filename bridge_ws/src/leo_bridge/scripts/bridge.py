@@ -115,13 +115,18 @@ def bridge_server():
             process_req(data)
 
         cache = ''
-        while True:
+        while not rospy.is_shutdown():
             while not (cache.isspace() or cache == ''):
                 if cache.find('\n\n') != -1:
                     [pack, cache] = cache.split('\n\n', 1)
                     on_packet(pack)
-            data = sock.recv(1024)
+            try:
+                data = sock.recv(1024)
+            except:
+                print('connection closed') 
+                break
             if not data:
+                sock.close()
                 break
             else:
                 cache += data.decode('utf-8')
@@ -130,8 +135,17 @@ def bridge_server():
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(('127.0.0.1', 5678))
     sock.listen(4)
-    while True:
-        sock_srv, addr = sock.accept()
+
+    def on_shutdown():
+        sock.close()
+    rospy.on_shutdown(on_shutdown)
+
+    while not rospy.is_shutdown():
+        try:
+            sock_srv, addr = sock.accept()
+        except:
+            print('closed')
+            break
         out_pipe, in_pipe = multiprocessing.Pipe(duplex=False)
         proc = multiprocessing.Process(target=process, args=(sock_srv, addr, out_pipe))
         proc.start()
