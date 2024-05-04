@@ -4,6 +4,14 @@
 
 # 功能说明
 ## 机械臂相关
+### 设置机械臂JUMP模式下抬升高度和最大抬升高度
+- 函数名：_dobot_set_ptp_jump_params
+- 参数：
+    - 抬升高度jump_height
+        - 类型：float
+    - 最大抬升高度z_limit
+        - 类型：float
+
 ### 设置机械臂位置
 - 函数名：_dobot_set_postion
 - 参数：
@@ -48,3 +56,4 @@
 
 # 更新日志：
 1. 2024-5-3：更新_dobot_set_postion、_dobot_set_postion、_dobot_set_home三种方法，**未经测试**
+2. 2024-5-3：更新_dobot_set_ptp_jump_params，**未经测试**
