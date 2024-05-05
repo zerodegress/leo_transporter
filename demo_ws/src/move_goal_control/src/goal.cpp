@@ -3,6 +3,22 @@
 #include <tf2/LinearMath/Matrix3x3.h>
 #include <cstdlib>
 #include <geometry_msgs/PoseStamped.h>
+#include <std_msgs/Empty.h>
+#include <signal.h>
+
+
+bool g_running = true;
+
+void sigintHandler(int sig) {
+    ROS_INFO("Shutting down...");
+    ros::NodeHandle nh;
+    ros::Publisher cancel_pub = nh.advertise<geometry_msgs::PoseStamped>("/move_base_simple/goal", 10);
+    geometry_msgs::PoseStamped pose_msg;
+    cancel_pub.publish(pose_msg);
+    g_running = false;
+
+}
+
 
 int main(int argc, char** argv) {
     // 初始化 ROS 节点
@@ -19,12 +35,16 @@ int main(int argc, char** argv) {
     // 创建一个 Publisher，发布 geometry_msgs/PoseStamped 消息到名为 "/pose" 的话题上
     ros::Publisher pose_pub = nh.advertise<geometry_msgs::PoseStamped>("/move_base_simple/goal", 10);
 
+
+    signal(SIGINT, sigintHandler);
+
     // 设置循环的频率为 1Hz
     ros::Rate loop_rate(1);
     // 创建一个 geometry_msgs/PoseStamped 消息
     geometry_msgs::PoseStamped pose_msg;
     tf2::Quaternion quat;
-    while (ros::ok()) {
+
+    while (ros::ok() && g_running) {
         
         // 设置消息的时间戳
         pose_msg.header.stamp = ros::Time::now();
