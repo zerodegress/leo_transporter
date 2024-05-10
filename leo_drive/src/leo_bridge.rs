@@ -16,8 +16,11 @@ pub struct LeoBridge {
     cache: String,
 }
 
+type CallBackVec = Vec<Box<dyn Fn(&LeoBridgeResponse)>>;
 pub struct LeoBridgeUpgraded {
     bridge: LeoBridge,
+    callbacks: CallBackVec,
+    seq: i32,
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Default)]
@@ -72,8 +75,8 @@ pub enum LeoBridgeError {
 
 #[derive(Debug)]
 pub struct LeoBridgeUpgradeError {
-    ret: LeoBridge,
-    msg: String,
+    pub ret: LeoBridge,
+    pub msg: String,
 }
 
 impl Display for LeoBridgeError {
@@ -107,8 +110,10 @@ impl Display for LeoBridgeUpgradeError {
 
 impl std::error::Error for LeoBridgeError {}
 
+impl std::error::Error for LeoBridgeUpgradeError {}
+
 impl LeoBridge {
-    pub fn new(addr: impl Into<SocketAddr>) -> Result<Self, LeoBridgeError> {
+    pub fn new<Addr: core::convert::Into<SocketAddr>>(addr: Addr) -> Result<Self, LeoBridgeError> {
         let addr: SocketAddr = addr.into();
         let tcp_stream =
             TcpStream::connect(addr).map_err(|err| LeoBridgeError::Network(err.to_string()))?;
@@ -117,6 +122,10 @@ impl LeoBridge {
             tcp_stream,
             cache: "".to_string(),
         })
+    }
+
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
     }
 
     pub fn call(
@@ -158,7 +167,11 @@ impl LeoBridge {
         }) {
             Ok(res) => {
                 if res.status == "ok" {
-                    Ok(LeoBridgeUpgraded { bridge: self })
+                    Ok(LeoBridgeUpgraded {
+                        bridge: self,
+                        callbacks: vec![],
+                        seq: 0,
+                    })
                 } else {
                     Err(LeoBridgeUpgradeError {
                         ret: self,
@@ -176,6 +189,12 @@ impl LeoBridge {
     pub fn request(&mut self, req: LeoBridgeRequest) -> Result<LeoBridgeResponse, LeoBridgeError> {
         self.send(req)?;
         self.recv()
+    }
+
+    fn stream(&self) -> Result<TcpStream, LeoBridgeError> {
+        self.tcp_stream
+            .try_clone()
+            .map_err(|err| LeoBridgeError::Network(err.to_string()))
     }
 }
 
@@ -201,8 +220,9 @@ impl LeoBridgeProtocol for LeoBridge {
     fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError> {
         self.tcp_stream
             .write_all(
-                serde_json::to_string(&req)
+                (serde_json::to_string(&req)
                     .map_err(|err| LeoBridgeError::Serialize(err.to_string()))?
+                    + "\n\n")
                     .as_bytes(),
             )
             .map_err(|err| LeoBridgeError::Network(err.to_string()))
@@ -216,5 +236,57 @@ impl LeoBridgeProtocol for LeoBridgeUpgraded {
 
     fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError> {
         self.bridge.send(req)
+    }
+}
+
+impl LeoBridgeUpgraded {
+    pub fn addr(&self) -> SocketAddr {
+        self.bridge.addr
+    }
+
+    pub fn subscribe(&mut self, path: impl Into<String>) -> Result<(), LeoBridgeError> {
+        let res = self.send(LeoBridgeRequest {
+            ty: "subscribe".to_string(),
+            seq: Some(self.seq),
+            subscribe: Some(LeoBridgeRequestSubscribe { path: path.into() }),
+            ..Default::default()
+        });
+        self.seq += 1;
+        res
+    }
+
+    pub fn register_callback(
+        &mut self,
+        path: impl Into<String>,
+        callback: Box<dyn Fn(&LeoBridgeResponse)>,
+    ) {
+        let path = path.into();
+        self.callbacks.push(Box::new(move |res| {
+            if res.status == "ok" {
+                if let Some(ref sub) = res.subscription {
+                    if sub.path == path {
+                        callback(res);
+                    }
+                }
+            }
+        }));
+    }
+
+    pub fn run_subscribe_loop(&self) -> Result<(), LeoBridgeError> {
+        let mut bridge = LeoBridge {
+            addr: self.addr(),
+            tcp_stream: self.bridge.stream()?,
+            cache: String::new(),
+        };
+        loop {
+            match bridge.recv() {
+                Err(err) => Err(err)?,
+                Ok(res) => {
+                    self.callbacks.iter().for_each(|callback| {
+                        callback(&res);
+                    });
+                }
+            }
+        }
     }
 }

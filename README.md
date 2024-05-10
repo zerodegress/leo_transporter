@@ -1,8 +1,8 @@
 # LEO Transporter
 
-## bridge_ws
+## leo_transporter_ws
 
-提供一般程序与ROS之间的桥接
+catkin工作空间，其下放置所有本项目的ROS包
 
 ## demo_sh
 
@@ -15,6 +15,10 @@
 ## leo_drive
 
 本项目中leo的主程序
+
+## leo_drive_test
+
+leo驱动测试
 
 ## knowledge
 

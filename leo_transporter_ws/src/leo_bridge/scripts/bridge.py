@@ -7,6 +7,7 @@ import threading
 import json
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import OccupancyGrid
+from sensor_msgs.msg import CompressedImage
 from dobot_msgs.srv import SetHOMECmd, SetPTPCmd
 
 rospy.init_node('leo_bridge', anonymous=True)
@@ -59,8 +60,21 @@ def pose_stamped_from_dict(data: dict) -> PoseStamped:
     pose_stamped.pose.orientation.w = data['pose']['orientation']['w']
     return pose_stamped
 
+def compressed_image_to_dict(data: CompressedImage) -> dict:
+    return {
+        'header': {
+            'frame_id': data.header.frame_id,
+            'seq': data.header.seq,
+            'stamp': {
+                'secs': data.header.stamp.secs,
+                'nsecs': data.header.stamp.nsecs
+            }
+        },
+        'data': data.data,
+        'format': data.format
+    }
+
 def occupancy_grid_to_dict(data: OccupancyGrid) -> dict:
-    data.header
     return {
         'header': {
             'frame_id': data.header.frame_id,
@@ -190,6 +204,23 @@ def process_sc(sock: socket.socket, addr: any):
                             'seq': req['seq'],
                         }))
                         proxy.subscribe('/map', OccupancyGrid, on_data)
+                    elif req['subscribe']['path'] == '/usb_cam/image_correct/compressed':
+                        def on_data(data: OccupancyGrid):
+                            try:
+                                sock.send(encode_response({
+                                    'status': 'ok',
+                                    'subscription': {
+                                        'path': '/usb_cam/image_correct/compressed',
+                                        'data': compressed_image_to_dict(data)
+                                    }
+                                }))
+                            except:
+                                print('subscription send failed')
+                        sock.send(encode_response({
+                            'status': 'ok',
+                            'seq': req['seq'],
+                        }))
+                        proxy.subscribe('/usb_cam/image_correct/compressed', CompressedImage, on_data)
                     else:
                         sock.send(encode_response({
                             'status': 'err',
@@ -217,6 +248,7 @@ def process_sc(sock: socket.socket, addr: any):
                 print('connection closed') 
                 break
             if not data:
+                print('no more data') 
                 sock.close()
                 break
             else:
@@ -236,7 +268,7 @@ def bridge_server():
         try:
             sock_srv, addr = sock.accept()
         except:
-            print('5678 closed')
+            print('server closed')
             break
         proc = threading.Thread(target=process_sc,args=(sock_srv, addr))
         proc.start()
