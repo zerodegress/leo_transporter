@@ -1,5 +1,3 @@
-# demo_ws功能包介绍
-
 ## move_goal_control
 
 ### goal
