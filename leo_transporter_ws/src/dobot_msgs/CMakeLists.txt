@@ -54,7 +54,6 @@ add_service_files(
   SetPTPCommonParams.srv
   GetPTPCommonParams.srv
   SetPTPCmd.srv
-<<<<<<< HEAD
 
   SetCPParams.srv
   GetCPParams.srv
@@ -87,11 +86,6 @@ add_service_files(
   SetQueuedCmdStopExec.srv
   SetQueuedCmdForceStopExec.srv
   SetQueuedCmdClear.srv
-=======
-  SetEndEffectorSuctionCup.srv
-  SetPTPJumpParams.srv
-  GetPose.srv
->>>>>>> 33d2454ecf812497dc2997b5660e962fabddfb90
 )
 
 generate_messages(

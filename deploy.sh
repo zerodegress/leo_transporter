@@ -9,6 +9,7 @@ sshpass -p eaibot scp "$BASE_DIR/.cache/leo_transporter_ws.tar.gz" eaibot@192.16
 
 sshpass -p eaibot ssh eaibot@192.168.31.200 "
 cd leo_transporter; 
+test -d ./leo_transporter_ws && rm -r ./leo_transporter_ws/*; 
 tar -zxf ./leo_transporter_ws.tar.gz; 
 cd ~/leo_transporter/leo_transporter_ws; 
 test -d build && rm -r build;

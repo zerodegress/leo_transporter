@@ -63,7 +63,7 @@ def pose_stamped_from_dict(data: dict) -> PoseStamped:
     return pose_stamped
 
 def tfmessage_to_dict(data: TFMessage) -> dict:
-    return map(lambda data: {
+    return list(map(lambda data: {
         'header': {
             'seq': data.header.seq,
             'stamp': {
@@ -73,7 +73,7 @@ def tfmessage_to_dict(data: TFMessage) -> dict:
             'frame_id': data.header.frame_id,
         },
         'child_frame_id': data.header.frame_id
-    }, data.transforms)
+    }, data.transforms))
 
 def compressed_image_to_dict(data: CompressedImage) -> dict:
     return {
@@ -251,6 +251,40 @@ def process_sc(sock: socket.socket, addr: any):
                             'seq': req['seq'],
                         }))
                         rospy.Subscriber('/usb_cam/image_correct/compressed', CompressedImage, on_data)
+                    elif req['subscribe']['path'] == '/tf':
+                        def on_data(data: TFMessage):
+                            try:
+                                sock.send(encode_response({
+                                    'status': 'ok',
+                                    'subscription': {
+                                        'path': '/tf',
+                                        'data': tfmessage_to_dict(data)
+                                    }
+                                }))
+                            except:
+                                print('subscription send failed')
+                        sock.send(encode_response({
+                            'status': 'ok',
+                            'seq': req['seq'],
+                        }))
+                        rospy.Subscriber('/tf', TFMessage, on_data)
+                    elif req['subscribe']['path'] == '/tf_static':
+                        def on_data(data: TFMessage):
+                            try:
+                                sock.send(encode_response({
+                                    'status': 'ok',
+                                    'subscription': {
+                                        'path': '/tf_static',
+                                        'data': tfmessage_to_dict(data)
+                                    }
+                                }))
+                            except:
+                                print('subscription send failed')
+                        sock.send(encode_response({
+                            'status': 'ok',
+                            'seq': req['seq'],
+                        }))
+                        rospy.Subscriber('/tf_static', TFMessage, on_data)
                     else:
                         sock.send(encode_response({
                             'status': 'err',
