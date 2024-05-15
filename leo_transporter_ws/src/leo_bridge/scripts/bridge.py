@@ -7,6 +7,8 @@ import threading
 import json
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import OccupancyGrid
+from nav_msgs.srv import GetMap
+from tf2_msgs.msg import TFMessage
 from sensor_msgs.msg import CompressedImage
 from dobot_msgs.srv import SetHOMECmd, SetPTPCmd
 
@@ -60,6 +62,19 @@ def pose_stamped_from_dict(data: dict) -> PoseStamped:
     pose_stamped.pose.orientation.w = data['pose']['orientation']['w']
     return pose_stamped
 
+def tfmessage_to_dict(data: TFMessage) -> dict:
+    return map(lambda data: {
+        'header': {
+            'seq': data.header.seq,
+            'stamp': {
+                'secs': data.header.stamp.secs,
+                'nsecs': data.header.stamp.nsecs
+            },
+            'frame_id': data.header.frame_id,
+        },
+        'child_frame_id': data.header.frame_id
+    }, data.transforms)
+
 def compressed_image_to_dict(data: CompressedImage) -> dict:
     return {
         'header': {
@@ -105,7 +120,8 @@ def occupancy_grid_to_dict(data: OccupancyGrid) -> dict:
                 }
             },
             'resolution': data.info.resolution,
-        }
+        },
+        'data': data.data,
     }
 
 def encode_response(res: dict) -> bytes:
@@ -142,6 +158,20 @@ def process_sc(sock: socket.socket, addr: any):
                                 'result': { 
                                     'result': res.result, 
                                     'queuedCmdIndex': res.queuedCmdIndex 
+                                } 
+                            }))
+                        except e:
+                            sock.send(encode_response({
+                                'status': 'err', 
+                                'msg': 'call failed due to "{}"'.format(e) 
+                            }))
+                    elif req['call']['path'] == '/static_map':
+                        try:
+                            res = proxy.call('/static_map', GetMap, *(req['call']['params']))
+                            sock.send(encode_response({
+                                'status': 'ok', 
+                                'result': { 
+                                    'map': occupancy_grid_to_dict(res.map) 
                                 } 
                             }))
                         except e:
@@ -203,7 +233,7 @@ def process_sc(sock: socket.socket, addr: any):
                             'status': 'ok',
                             'seq': req['seq'],
                         }))
-                        proxy.subscribe('/map', OccupancyGrid, on_data)
+                        rospy.Subscriber('/map', OccupancyGrid, on_data)
                     elif req['subscribe']['path'] == '/usb_cam/image_correct/compressed':
                         def on_data(data: OccupancyGrid):
                             try:
@@ -220,7 +250,7 @@ def process_sc(sock: socket.socket, addr: any):
                             'status': 'ok',
                             'seq': req['seq'],
                         }))
-                        proxy.subscribe('/usb_cam/image_correct/compressed', CompressedImage, on_data)
+                        rospy.Subscriber('/usb_cam/image_correct/compressed', CompressedImage, on_data)
                     else:
                         sock.send(encode_response({
                             'status': 'err',
