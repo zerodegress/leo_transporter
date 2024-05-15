@@ -26,7 +26,7 @@ pub struct LeoBridgeUpgraded {
 #[derive(serde::Deserialize, serde::Serialize, Default)]
 pub struct LeoBridgeResponse {
     pub status: String,
-    pub result: Option<String>,
+    pub result: Option<serde_json::Value>,
     pub seq: Option<i32>,
     pub msg: Option<String>,
     pub subscription: Option<LeoBridgeResponseSubscription>,
@@ -124,6 +124,18 @@ impl LeoBridge {
         })
     }
 
+    pub fn from_stream<Addr: core::convert::Into<SocketAddr>>(
+        addr: Addr,
+        stream: TcpStream,
+    ) -> Self {
+        let addr: SocketAddr = addr.into();
+        Self {
+            addr,
+            tcp_stream: stream,
+            cache: "".to_string(),
+        }
+    }
+
     pub fn addr(&self) -> SocketAddr {
         self.addr
     }
@@ -191,7 +203,7 @@ impl LeoBridge {
         self.recv()
     }
 
-    fn stream(&self) -> Result<TcpStream, LeoBridgeError> {
+    pub fn stream(&self) -> Result<TcpStream, LeoBridgeError> {
         self.tcp_stream
             .try_clone()
             .map_err(|err| LeoBridgeError::Network(err.to_string()))
@@ -262,8 +274,10 @@ impl LeoBridgeUpgraded {
     ) {
         let path: String = path.into();
         self.callbacks.push(Box::new(move |res| {
-            if res.subscription.as_ref().unwrap().path == path {
-                callback(res);
+            if let Some(ref sub) = res.subscription {
+                if sub.path == path {
+                    callback(res);
+                }
             }
         }))
     }
