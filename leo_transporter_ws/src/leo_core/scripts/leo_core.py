@@ -55,7 +55,7 @@ class LEOCore:
         self.client_dobot_SuctionCup = rospy.ServiceProxy("/DobotServer/SetEndEffectorSuctionCup",SetEndEffectorSuctionCup, queue_size=10)
 
         # 确保服务端正确启动
-        self.client_dobot_ptp_jump_params()
+        self.client_dobot_ptp_jump_params.wait_for_service()
         self.client_dobot_ptp.wait_for_service() 
         self.client_dobot_sethome.wait_for_service()
         self.client_dobot_SuctionCup.wait_for_service

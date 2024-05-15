@@ -14,6 +14,8 @@ add_service_files(
   FILES
   SetHOMECmd.srv
   SetPTPCmd.srv
+  SetEndEffectorSuctionCup.srv
+  SetPTPJumpParams.srv
 )
 
 generate_messages(
