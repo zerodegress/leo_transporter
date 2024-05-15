@@ -15,9 +15,9 @@ class LEOCore:
         rospy.loginfo("机械臂JUMP模式参数设置：抬升高度：{}，最大抬升高度：{}".format(jump_height,z_limit))
 
         response = self.client_dobot_ptp_jump_params.call(request)
-        #rospy.loginfo(f"机械臂JUMP模式参数设置响应：")
+        rospy.loginfo("机械臂JUMP模式参数设置响应：{}".format(response))
 
-    def _dobot_set_postion(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0):
+    def _dobot_set_position(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0):
         # 构造请求
         request = SetPTPCmdRequest()
         request.ptpMode = ptpMode
@@ -30,10 +30,10 @@ class LEOCore:
         # 发送请求
         response = self.client_dobot_ptp.call(request)
         rospy.loginfo("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
-        self._dobot_pose_wait(x,y,z,r)
+        self._dobot_position_wait(x,y,z,r)
 
     def _dobot_set_home(self):
-        self._dobot_set_postion(0,200,0,100,0) # 安全复位
+        self._dobot_set_position(0,200,0,100,0) # 安全复位
         
         request = SetHOMECmdRequest()
         response = self.client_dobot_sethome.call(request)
@@ -48,15 +48,15 @@ class LEOCore:
         response = self.client_dobot_SuctionCup.call(request)
         rospy.loginfo("吸盘设置相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
-    def _dobot_get_pose(self):
+    def _dobot_get_position(self):
         response = self.client_dobot_get_pose.call()
         rospy.logdebug("机械臂当前位置：({},{},{},{})".format(response.x,response.y,response.z,response.r))
         return response.x, response.y, response.z, response.r
 
     # 等待机械臂当前位置与发布位置小于误差
-    def _dobot_pose_wait(self, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
+    def _dobot_position_wait(self, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
         while True:
-            now_x, now_y, now_z, now_r = self._dobot_get_pose()
+            now_x, now_y, now_z, now_r = self._dobot_get_position()
             if abs(now_x-expected_x) < self.dobot_error and abs(now_y-expected_y) < self.dobot_error and abs(now_z-expected_z) < self.dobot_error and abs(now_r-expected_r) < self.dobot_error:
                 break
             rospy.sleep(0.1)
@@ -102,7 +102,7 @@ class LEOCore:
         self._dobot_set_ptp_jump_params(20.0,200.0)
         self._dobot_set_home() # 开始复位
         self._driver_set_status(False) # 默认设置状态Flase
-        self._dobot_set_postion(0,0,200,-20,0) # 机械臂调制正前方
+        self._dobot_set_position(0,0,200,-20,0) # 机械臂调制正前方
         rospy.loginfo("LEOCore初始化成功！")
 
 def test():
@@ -110,18 +110,18 @@ def test():
 
     leo._driver_position_wait() # 等待达到目标位置
 
-    leo._dobot_set_postion(1,0,200,100,0) # 抬起机械臂
-    leo._dobot_set_postion(1,200,0,100,0) # 转动机械臂到右侧
+    leo._dobot_set_position(1,0,200,100,0) # 抬起机械臂
+    leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
     rospy.sleep(5)
-    leo._dobot_set_postion(0,0,200,-20,0) # 机械臂调制正前方
+    leo._dobot_set_position(0,0,200,-20,0) # 机械臂调制正前方
 
     leo._driver_set_status(False) # 重置小车位置状态
 
     leo._driver_position_wait() # 等待达到目标位置
 
-    leo._dobot_set_postion(1,0,200,100,0) # 抬起机械臂
-    leo._dobot_set_postion(1,200,0,100,0) # 转动机械臂到右侧
-    leo._dobot_set_postion(0,300,0,50,0) # 转动机械臂到右侧伸出机械臂
+    leo._dobot_set_position(1,0,200,100,0) # 抬起机械臂
+    leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
+    leo._dobot_set_position(0,300,0,50,0) # 转动机械臂到右侧伸出机械臂
 
 if __name__ == "__main__":
     test()
