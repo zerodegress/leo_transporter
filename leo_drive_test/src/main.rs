@@ -15,6 +15,6 @@ fn main() -> anyhow::Result<()> {
             println!("ok");
         }),
     );
-    leo.run_subscribe_loop()?;
+    leo.run_subscribe_loop()?.join().unwrap();
     Ok(())
 }

@@ -16,7 +16,7 @@ pub struct LeoBridge {
     cache: String,
 }
 
-type CallBackVec = Vec<Box<dyn Fn(&LeoBridgeResponse)>>;
+type CallBackVec = Vec<Box<dyn Fn(&LeoBridgeResponse) + Send + Sync + 'static>>;
 pub struct LeoBridgeUpgraded {
     bridge: LeoBridge,
     callbacks: CallBackVec,
@@ -25,11 +25,11 @@ pub struct LeoBridgeUpgraded {
 
 #[derive(serde::Deserialize, serde::Serialize, Default)]
 pub struct LeoBridgeResponse {
-    status: String,
-    result: Option<String>,
-    seq: Option<i32>,
-    msg: Option<String>,
-    subscription: Option<LeoBridgeResponseSubscription>,
+    pub status: String,
+    pub result: Option<String>,
+    pub seq: Option<i32>,
+    pub msg: Option<String>,
+    pub subscription: Option<LeoBridgeResponseSubscription>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Default)]
@@ -258,35 +258,38 @@ impl LeoBridgeUpgraded {
     pub fn register_callback(
         &mut self,
         path: impl Into<String>,
-        callback: Box<dyn Fn(&LeoBridgeResponse)>,
+        callback: Box<dyn Fn(&LeoBridgeResponse) + Send + Sync + 'static>,
     ) {
-        let path = path.into();
+        let path: String = path.into();
         self.callbacks.push(Box::new(move |res| {
-            if res.status == "ok" {
-                if let Some(ref sub) = res.subscription {
-                    if sub.path == path {
-                        callback(res);
-                    }
-                }
+            if res.subscription.as_ref().unwrap().path == path {
+                callback(res);
             }
-        }));
+        }))
     }
 
-    pub fn run_subscribe_loop(&self) -> Result<(), LeoBridgeError> {
-        let mut bridge = LeoBridge {
+    pub fn run_subscribe_loop(&mut self) -> Result<std::thread::JoinHandle<()>, LeoBridgeError> {
+        let bridge = LeoBridge {
             addr: self.addr(),
             tcp_stream: self.bridge.stream()?,
             cache: String::new(),
         };
-        loop {
-            match bridge.recv() {
-                Err(err) => Err(err)?,
-                Ok(res) => {
-                    self.callbacks.iter().for_each(|callback| {
-                        callback(&res);
-                    });
+        let mut callbacks = vec![];
+        while let Some(callback) = self.callbacks.pop() {
+            callbacks.push(callback);
+        }
+        Ok(std::thread::spawn(move || {
+            let mut bridge = bridge;
+            loop {
+                match bridge.recv() {
+                    Err(_err) => return,
+                    Ok(res) => {
+                        callbacks.iter().for_each(|callback| {
+                            callback(&res);
+                        });
+                    }
                 }
             }
-        }
+        }))
     }
 }
