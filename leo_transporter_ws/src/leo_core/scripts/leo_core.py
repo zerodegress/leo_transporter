@@ -61,6 +61,26 @@ class LEOCore:
                 break
             rospy.sleep(0.1)
 
+    # 判断小车位置是否到达目标位置 True-到达 False-未到达
+    def _driver_get_status(self):
+        driver_is_arrive = rospy.get_param("driver_is_arrive")
+        rospy.logdebug("小车位置是否到达：{}".format(driver_is_arrive))
+        return driver_is_arrive
+    
+    def _driver_set_status(self, status):
+        if status:
+            rospy.set_param("driver_is_aarrive",True)
+            rospy.loginfo("参数服务器driver_is_arrive设置为True")
+        else:
+            rospy.set_param("driver_is_aarrive",False)
+            rospy.loginfo("参数服务器driver_is_arrive设置为False")
+
+    def _driver_position_wait(self):
+        while True:
+            if self._driver_get_status():
+                break
+            rospy.sleep(0.1)
+
     def __init__(self):
         rospy.init_node('leo_core', anonymous=True)
 
@@ -79,7 +99,11 @@ class LEOCore:
         self.client_dobot_get_pose.wait_for_service()
 
         # 初始化
+        self._dobot_set_ptp_jump_params(20.0,200.0)
         self._dobot_set_home() # 开始复位
+        self._driver_set_status(False) # 默认设置状态Flase
+        self._dobot_set_postion(0,0,200,-20,0) # 机械臂调制正前方
+        rospy.loginfo("LEOCore初始化成功！")
 
 if __name__ == "__main__":
 
