@@ -17,22 +17,23 @@ class LEOCore:
         response = self.client_dobot_ptp_jump_params.call(request)
         #rospy.loginfo(f"机械臂JUMP模式参数设置响应：")
 
-    def _dobot_set_postion(self, ptpMode:int, x:float, y:float, z:float):
+    def _dobot_set_postion(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0):
         # 构造请求
         request = SetPTPCmdRequest()
         request.ptpMode = ptpMode
         request.x = x
         request.y = y
         request.z = z
-        rospy.loginfo("机械臂位置设置请求参数：({},{},{},{})".format(ptpMode,x,y,z))
+        request.r = r
+        rospy.loginfo("机械臂位置设置请求参数：ptpMode：{}，位置：({},{},{})，角度r：{}".format(ptpMode,x,y,z,r))
 
         # 发送请求
         response = self.client_dobot_ptp.call(request)
         rospy.loginfo("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
-        self._dobot_pose_wait(x,y,z,0)
+        self._dobot_pose_wait(x,y,z,r)
 
     def _dobot_set_home(self):
-        self._dobot_set_postion(0,200,0.100,0) # 安全复位
+        self._dobot_set_postion(0,200,0,100,0) # 安全复位
         
         request = SetHOMECmdRequest()
         response = self.client_dobot_sethome.call(request)
