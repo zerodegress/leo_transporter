@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 import rospy
-from dobot.srv import *
+from dobot_msgs.srv import *
 
 class LEOCore:
     def _dobot_set_ptp_jump_params(self, jump_height:float, z_limit:float):

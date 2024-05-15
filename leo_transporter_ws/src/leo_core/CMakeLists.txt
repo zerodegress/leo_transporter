@@ -8,7 +8,7 @@ project(leo_core)
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS
-  #dobot
+  dobot_msgs
   rospy
 )
 
@@ -69,7 +69,7 @@ find_package(catkin REQUIRED COMPONENTS
 ## Generate added messages and services with any dependencies listed here
 # generate_messages(
 #   DEPENDENCIES
-#   std_msgs  # Or other packages containing msgs
+#   dobot_msgs
 # )
 
 ################################################
@@ -104,7 +104,7 @@ find_package(catkin REQUIRED COMPONENTS
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES leo_core
-#  CATKIN_DEPENDS dobot rospy
+#  CATKIN_DEPENDS dobot_msgs rospy
 #  DEPENDS system_lib
 )
 
