@@ -9,7 +9,7 @@ class LEOCore:
         request.jumpHeight = jump_height
         request.zLimit = z_limit
         # request.isQueued = False # 默认为Flase
-        rospy.loginfo(f"机械臂JUMP模式参数设置：抬升高度：{jump_height}，最大抬升高度：{z_limit}")
+        rospy.loginfo("机械臂JUMP模式参数设置：抬升高度：{}，最大抬升高度：{}".format(jump_height,z_limit))
 
         response = self.client_dobot_ptp_jump_params.call(request)
         #rospy.loginfo(f"机械臂JUMP模式参数设置响应：")
@@ -22,19 +22,20 @@ class LEOCore:
         request.x = x
         request.y = y
         request.z = z
-        rospy.loginfo(f"机械臂位置设置请求参数：({ptpMode},{x},{y},{z})")
+        rospy.loginfo("机械臂位置设置请求参数：({},{},{},{})".format(ptpMode,x,y,z))
 
         # 发送请求
         response = self.client_dobot_ptp.call(request)
-        rospy.loginfo(f"机械臂位置设置请求响应：结果：{response.result}；队列：{response.queuedCmdIndex}")
+        rospy.loginfo("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
     def _dobot_set_home(self):
         self._dobot_set_postion(0,200,0.100,0) # 安全复位
-
+        rospy.sleep(20)
+        
         request = SetHOMECmdRequest()
         response = self.client_dobot_sethome.call(request)
 
-        rospy.loginfo(f"机械臂复位相应：结果：{response.result}；队列：{response.queuedCmdIndex}")
+        rospy.loginfo("机械臂复位相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
     def _dobot_set_SuctionCup(self,enable_ctrl:bool, suck:bool):
         request = SetEndEffectorSuctionCupRequest()
@@ -42,7 +43,7 @@ class LEOCore:
         request.suck = suck
 
         response = self.client_dobot_SuctionCup.call(request)
-        rospy.loginfo(f"吸盘设置相应：结果：{response.result}；队列：{response.queuedCmdIndex}")
+        rospy.loginfo("吸盘设置相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
     def __init__(self):
         rospy.init_node('leo_core', anonymous=True)
