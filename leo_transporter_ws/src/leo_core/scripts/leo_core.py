@@ -4,6 +4,9 @@ import rospy
 from dobot_msgs.srv import *
 
 class LEOCore:
+    # 参数设置区
+    dobot_error = 0.1 # 机械臂误差
+
     def _dobot_set_ptp_jump_params(self, jump_height:float, z_limit:float):
         request = SetPTPJumpParamsRequest()
         request.jumpHeight = jump_height
@@ -13,7 +16,6 @@ class LEOCore:
 
         response = self.client_dobot_ptp_jump_params.call(request)
         #rospy.loginfo(f"机械臂JUMP模式参数设置响应：")
-
 
     def _dobot_set_postion(self, ptpMode:int, x:float, y:float, z:float):
         # 构造请求
@@ -27,10 +29,10 @@ class LEOCore:
         # 发送请求
         response = self.client_dobot_ptp.call(request)
         rospy.loginfo("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
+        self._dobot_pose_wait(x,y,z,0)
 
     def _dobot_set_home(self):
         self._dobot_set_postion(0,200,0.100,0) # 安全复位
-        rospy.sleep(20)
         
         request = SetHOMECmdRequest()
         response = self.client_dobot_sethome.call(request)
@@ -45,25 +47,38 @@ class LEOCore:
         response = self.client_dobot_SuctionCup.call(request)
         rospy.loginfo("吸盘设置相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
+    def _dobot_get_pose(self):
+        response = self.client_dobot_get_pose.call()
+        rospy.logdebug("机械臂当前位置：({},{},{},{})".format(response.x,response.y,response.z,response.r))
+        return response.x, response.y, response.z, response.r
+
+    # 等待机械臂当前位置与发布位置小于误差
+    def _dobot_pose_wait(self, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
+        while True:
+            now_x, now_y, now_z, now_r = self._dobot_get_pose()
+            if abs(now_x-expected_x) < self.dobot_error and abs(now_y-expected_y) < self.dobot_error and abs(now_z-expected_z) < self.dobot_error and abs(now_r-expected_r) < self.dobot_error:
+                break
+            rospy.sleep(0.1)
+
     def __init__(self):
         rospy.init_node('leo_core', anonymous=True)
 
         # 设置相关客户端
-        self.client_dobot_ptp_jump_params = rospy.ServiceProxy("/DobotServer/SetPTPJumpParams", SetPTPJumpParams, queue_size=10)
-        self.client_dobot_ptp = rospy.ServiceProxy("/DobotServer/SetPTPCmd", SetPTPCmd, queue_size=10)
-        self.client_dobot_sethome = rospy.ServiceProxy("/DobotServer/SetHOMECmd", SetHOMECmd, queue_size=10)
-        self.client_dobot_SuctionCup = rospy.ServiceProxy("/DobotServer/SetEndEffectorSuctionCup",SetEndEffectorSuctionCup, queue_size=10)
+        self.client_dobot_ptp_jump_params = rospy.ServiceProxy("/DobotServer/SetPTPJumpParams", SetPTPJumpParams)
+        self.client_dobot_ptp = rospy.ServiceProxy("/DobotServer/SetPTPCmd", SetPTPCmd)
+        self.client_dobot_sethome = rospy.ServiceProxy("/DobotServer/SetHOMECmd", SetHOMECmd)
+        self.client_dobot_SuctionCup = rospy.ServiceProxy("/DobotServer/SetEndEffectorSuctionCup",SetEndEffectorSuctionCup)
+        self.client_dobot_get_pose = rospy.ServiceProxy("/DobotServer/GetPose", GetPose)
 
         # 确保服务端正确启动
         self.client_dobot_ptp_jump_params.wait_for_service()
         self.client_dobot_ptp.wait_for_service() 
         self.client_dobot_sethome.wait_for_service()
         self.client_dobot_SuctionCup.wait_for_service
-
+        self.client_dobot_get_pose.wait_for_service()
 
         # 初始化
         self._dobot_set_home() # 开始复位
-
 
 if __name__ == "__main__":
 

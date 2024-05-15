@@ -16,6 +16,7 @@ add_service_files(
   SetPTPCmd.srv
   SetEndEffectorSuctionCup.srv
   SetPTPJumpParams.srv
+  GetPose.srv
 )
 
 generate_messages(
