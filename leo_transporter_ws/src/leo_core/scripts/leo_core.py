@@ -69,10 +69,10 @@ class LEOCore:
     
     def _driver_set_status(self, status):
         if status:
-            rospy.set_param("driver_is_aarrive",True)
+            rospy.set_param("driver_is_arrive",True)
             rospy.loginfo("参数服务器driver_is_arrive设置为True")
         else:
-            rospy.set_param("driver_is_aarrive",False)
+            rospy.set_param("driver_is_arrive",False)
             rospy.loginfo("参数服务器driver_is_arrive设置为False")
 
     def _driver_position_wait(self):
@@ -105,6 +105,23 @@ class LEOCore:
         self._dobot_set_postion(0,0,200,-20,0) # 机械臂调制正前方
         rospy.loginfo("LEOCore初始化成功！")
 
-if __name__ == "__main__":
-
+def test():
     leo = LEOCore()
+
+    leo._driver_position_wait() # 等待达到目标位置
+
+    leo._dobot_set_postion(1,0,200,100,0) # 抬起机械臂
+    leo._dobot_set_postion(1,200,0,100,0) # 转动机械臂到右侧
+    rospy.sleep(5)
+    leo._dobot_set_postion(0,0,200,-20,0) # 机械臂调制正前方
+
+    leo._driver_set_status(False) # 重置小车位置状态
+
+    leo._driver_position_wait() # 等待达到目标位置
+
+    leo._dobot_set_postion(1,0,200,100,0) # 抬起机械臂
+    leo._dobot_set_postion(1,200,0,100,0) # 转动机械臂到右侧
+    leo._dobot_set_postion(0,300,0,50,0) # 转动机械臂到右侧伸出机械臂
+
+if __name__ == "__main__":
+    test()
