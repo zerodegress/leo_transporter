@@ -2,10 +2,13 @@
 
 import rospy
 from dobot_msgs.srv import *
+from move_grab.msg import TargetAprilTag
 
 class LEOCore:
     # 参数设置区
     dobot_error = 0.1 # 机械臂误差
+    apriltag_rate = 1000 # AprilTag坐标系转换比例( AprilTag：单位m，机械臂：单位mm)
+    grab_height = -25 # 机械臂抓取高度
 
     def _dobot_set_ptp_jump_params(self, jump_height:float, z_limit:float):
         request = SetPTPJumpParamsRequest()
@@ -81,8 +84,27 @@ class LEOCore:
                 break
             rospy.sleep(0.1)
 
+    def _april_tag_get_position(self, tag_id:int):
+        x, y, z = 0, 0, 0
+        msg = rospy.wait_for_message("target_to_dobot_point", TargetAprilTag)
+    
+        if msg.id == tag_id:
+            x = msg.pose.point.x * self.apriltag_rate
+            y = msg.pose.point.y * self.apriltag_rate
+            z = msg.pose.point.z * self.apriltag_rate
+        return x, y, z
+            
+    def _dobot_track_april_tag(self, tag_id:int):
+        x, y, _ = self._april_tag_get_position(tag_id)
+        z = self.grab_height
+        if x == 0 and y == 0:
+            rospy.logwarn("未检测到AprilTag{}目标".format(tag_id))
+        else:
+            rospy.logdebug("AprilTag{}目标位置：({},{},{})".format(tag_id,x,y,z))
+            self._dobot_set_position(2,x,y,z,0)
+
     def __init__(self):
-        rospy.init_node('leo_core', anonymous=True)
+        rospy.init_node("LEOCore", anonymous=True)
 
         # 设置相关客户端
         self.client_dobot_ptp_jump_params = rospy.ServiceProxy("/DobotServer/SetPTPJumpParams", SetPTPJumpParams)
@@ -123,5 +145,38 @@ def test():
     leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
     leo._dobot_set_position(0,300,0,50,0) # 转动机械臂到右侧伸出机械臂
 
+
+    # leo = LEOCore()
+    # while True:
+    #     leo._april_tag_get_position(1)
+    tag_id = 1
+    rospy.init_node("test_april_tag", anonymous=True)
+    rospy.loginfo("初始化成功")
+    while True:
+        detection_msg = rospy.wait_for_message("tag_detections", AprilTagDetectionArray)
+        rospy.loginfo("detection_msg获取成功")
+        rospy.loginfo("检测到的AprilTag数量：{}".format(len(detection_msg.detections)))
+        #print(detection_msg.detections)
+        num = 1
+        for detection in detection_msg.detections:
+            rospy.loginfo("第{}个AprilTag_ID：{}；需要查找的ID：{}".format(num,detection.id,tag_id))
+            #rospy.loginfo("detection.id的类型：{}".format(type(detection.id)))
+
+            num += 1
+            if detection.id[0] == tag_id:
+                x = detection.pose.pose.pose.position.x
+                y = detection.pose.pose.pose.position.y
+                z = detection.pose.pose.pose.position.z
+                rospy.loginfo("AprilTag{}位置：({},{},{})".format(tag_id,x,y,z))
+        rospy.sleep(10)
+
+def test_track_apriltag():
+    leo = LEOCore()
+    leo._dobot_set_position(0,200,0,100,0)
+    while True:
+        leo._dobot_track_april_tag(1)
+        rospy.sleep(0.1)
+        rospy.loginfo("完成一次追踪")
+
 if __name__ == "__main__":
-    test()
+    test_track_apriltag()
