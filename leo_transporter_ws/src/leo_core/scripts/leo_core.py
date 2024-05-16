@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 import rospy
-from dobot_msgs.srv import *
+from dobot_msgs.srv import SetPTPJumpParams, SetPTPJumpParamsRequest, SetPTPCmd, SetPTPCmdRequest, SetHOMECmd, SetHOMECmdRequest, SetEndEffectorSuctionCup, SetEndEffectorSuctionCupRequest, GetPose
 from move_grab.msg import TargetAprilTag
 
 class LEOCore:
@@ -28,11 +28,11 @@ class LEOCore:
         request.y = y
         request.z = z
         request.r = r
-        rospy.loginfo("机械臂位置设置请求参数：ptpMode：{}，位置：({},{},{})，角度r：{}".format(ptpMode,x,y,z,r))
+        rospy.logdebug("机械臂位置设置请求参数：ptpMode：{}，位置：({},{},{})，角度r：{}".format(ptpMode,x,y,z,r))
 
         # 发送请求
         response = self.client_dobot_ptp.call(request)
-        rospy.loginfo("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
+        rospy.logdebug("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
         self._dobot_position_wait(x,y,z,r)
 
     def _dobot_set_home(self):
@@ -41,7 +41,7 @@ class LEOCore:
         request = SetHOMECmdRequest()
         response = self.client_dobot_sethome.call(request)
 
-        rospy.loginfo("机械臂复位相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
+        rospy.logdebug("机械臂复位相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
     def _dobot_set_SuctionCup(self,enable_ctrl:bool, suck:bool):
         request = SetEndEffectorSuctionCupRequest()
@@ -49,7 +49,7 @@ class LEOCore:
         request.suck = suck
 
         response = self.client_dobot_SuctionCup.call(request)
-        rospy.loginfo("吸盘设置相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
+        rospy.logdebug("吸盘设置相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
 
     def _dobot_get_position(self):
         response = self.client_dobot_get_pose.call()
@@ -64,7 +64,7 @@ class LEOCore:
                 break
             rospy.sleep(0.1)
 
-    # 判断小车位置是否到达目标位置 True-到达 False-未到达
+    # 判断小车位置是否到达目标位置 True->到达 False->未到达
     def _driver_get_status(self):
         driver_is_arrive = rospy.get_param("driver_is_arrive")
         rospy.logdebug("小车位置是否到达：{}".format(driver_is_arrive))
@@ -73,10 +73,10 @@ class LEOCore:
     def _driver_set_status(self, status):
         if status:
             rospy.set_param("driver_is_arrive",True)
-            rospy.loginfo("参数服务器driver_is_arrive设置为True")
+            rospy.logdebug("参数服务器driver_is_arrive设置为True")
         else:
             rospy.set_param("driver_is_arrive",False)
-            rospy.loginfo("参数服务器driver_is_arrive设置为False")
+            rospy.logdebug("参数服务器driver_is_arrive设置为False")
 
     def _driver_position_wait(self):
         while True:
@@ -123,6 +123,7 @@ class LEOCore:
         # 初始化
         self._dobot_set_ptp_jump_params(20.0,200.0)
         self._dobot_set_home() # 开始复位
+        rospy.sleep(25) # 等待机械臂复位完成
         self._driver_set_status(False) # 默认设置状态Flase
         self._dobot_set_position(0,0,200,-20,0) # 机械臂调制正前方
         rospy.loginfo("LEOCore初始化成功！")
