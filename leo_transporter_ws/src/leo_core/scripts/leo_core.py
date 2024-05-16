@@ -128,56 +128,6 @@ class LEOCore:
         self._dobot_set_position(0,0,200,-20,0) # 机械臂调制正前方
         rospy.loginfo("LEOCore初始化成功！")
 
-def test():
-    leo = LEOCore()
-
-    leo._driver_position_wait() # 等待达到目标位置
-
-    leo._dobot_set_position(1,0,200,100,0) # 抬起机械臂
-    leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
-    rospy.sleep(5)
-    leo._dobot_set_position(0,0,200,-20,0) # 机械臂调制正前方
-
-    leo._driver_set_status(False) # 重置小车位置状态
-
-    leo._driver_position_wait() # 等待达到目标位置
-
-    leo._dobot_set_position(1,0,200,100,0) # 抬起机械臂
-    leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
-    leo._dobot_set_position(0,300,0,50,0) # 转动机械臂到右侧伸出机械臂
-
-
-    # leo = LEOCore()
-    # while True:
-    #     leo._april_tag_get_position(1)
-    tag_id = 1
-    rospy.init_node("test_april_tag", anonymous=True)
-    rospy.loginfo("初始化成功")
-    while True:
-        detection_msg = rospy.wait_for_message("tag_detections", AprilTagDetectionArray)
-        rospy.loginfo("detection_msg获取成功")
-        rospy.loginfo("检测到的AprilTag数量：{}".format(len(detection_msg.detections)))
-        #print(detection_msg.detections)
-        num = 1
-        for detection in detection_msg.detections:
-            rospy.loginfo("第{}个AprilTag_ID：{}；需要查找的ID：{}".format(num,detection.id,tag_id))
-            #rospy.loginfo("detection.id的类型：{}".format(type(detection.id)))
-
-            num += 1
-            if detection.id[0] == tag_id:
-                x = detection.pose.pose.pose.position.x
-                y = detection.pose.pose.pose.position.y
-                z = detection.pose.pose.pose.position.z
-                rospy.loginfo("AprilTag{}位置：({},{},{})".format(tag_id,x,y,z))
-        rospy.sleep(10)
-
-def test_track_apriltag():
-    leo = LEOCore()
-    leo._dobot_set_position(0,200,0,100,0)
-    while True:
-        leo._dobot_track_april_tag(1)
-        rospy.sleep(0.1)
-        rospy.loginfo("完成一次追踪")
 
 if __name__ == "__main__":
-    test_track_apriltag()
+    leo = LEOCore()
