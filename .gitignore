@@ -5,3 +5,5 @@ build
 devel
 .catkin_workspace
 /bridge_ws/src/CMakeLists.txt
+node_modules
+dist

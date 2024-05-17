@@ -625,6 +625,7 @@ dependencies = [
  "nalgebra",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -634,6 +635,7 @@ dependencies = [
  "actix-web",
  "anyhow",
  "leo_drive",
+ "nalgebra",
  "serde_json",
  "tokio",
 ]

@@ -1,3 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["leo_drive", "leo_drive_test"]
+members = ["leo_rust/*"]
+
+
+[profile.release]
+opt-level = "z"
