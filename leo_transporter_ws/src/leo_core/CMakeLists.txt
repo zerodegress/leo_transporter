@@ -10,6 +10,7 @@ project(leo_core)
 find_package(catkin REQUIRED COMPONENTS
   dobot_msgs
   rospy
+  move_grab
 )
 
 ## System dependencies are found with CMake's conventions
@@ -160,6 +161,7 @@ include_directories(
 ## in contrast to setup.py, you can choose the destination
 catkin_install_python(PROGRAMS
   scripts/leo_core.py
+  scripts/leo_core_debug.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
