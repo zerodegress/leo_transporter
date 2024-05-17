@@ -25,7 +25,7 @@ rosrun leo_bridge bridge.py
 请求格式：
 ```json
 {
-    "type": "call|publish|hello|upgrade|subscribe|unsubscribe|downgrade",
+    "type": "call|publish|hello|upgrade|subscribe|transform|unsubscribe|downgrade",
     "seq": 0, // 请求序号，仅订阅模式
     "call": {
         "path": "调用地址",
@@ -38,6 +38,14 @@ rosrun leo_bridge bridge.py
     "subscribe": {
         "path": "订阅地址"
     },
+    "transform": {
+        "target": "目标地址",
+        "source": "源地址",
+        "time": { // 可选，转换时间
+            "secs": 0, // 秒数
+            "nsecs": 0, // 纳秒数
+        }
+    },
     "unsubscribe": {
         "path": "订阅地址"
     }
@@ -49,7 +57,7 @@ rosrun leo_bridge bridge.py
 {
     "status": "ok|err",
     "seq": 0, // 响应序号，仅订阅模式
-    "result": "ok时提供返回值",
+    "result": "ok时如有返回提供返回值",
     "msg": "err时提供详细错误",
     "subscription": {
         "path": "订阅地址",

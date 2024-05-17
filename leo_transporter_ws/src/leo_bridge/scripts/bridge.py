@@ -5,7 +5,7 @@ import socket
 import multiprocessing
 import threading
 import json
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Transform, TransformStamped
 from nav_msgs.msg import OccupancyGrid
 from nav_msgs.srv import GetMap
 from tf2_msgs.msg import TFMessage
@@ -13,8 +13,6 @@ from sensor_msgs.msg import CompressedImage
 from dobot_msgs.srv import SetHOMECmd, SetPTPCmd
 
 rospy.init_node('leo_bridge', anonymous=True)
-
-#map_sub = rospy.Subscriber('/map', OccupancyGrid, lambda data: print(data))
 
 class LeoRosNodeProxy:
     def __init__(self) -> None:
@@ -62,8 +60,23 @@ def pose_stamped_from_dict(data: dict) -> PoseStamped:
     pose_stamped.pose.orientation.w = data['pose']['orientation']['w']
     return pose_stamped
 
-def tfmessage_to_dict(data: TFMessage) -> dict:
-    return list(map(lambda data: {
+def transform_to_dict(data: Transform) -> dict:
+    return {
+        'translation': {
+            'x': data.translation.x,
+            'y': data.translation.y,
+            'z': data.translation.z
+        },
+        'rotation': {
+            'x': data.rotation.x,
+            'y': data.rotation.y,
+            'z': data.rotation.z,
+            'w': data.rotation.w
+        }
+    }
+
+def transform_stamped_to_dict(data: TransformStamped) -> dict:
+    return {
         'header': {
             'seq': data.header.seq,
             'stamp': {
@@ -72,8 +85,12 @@ def tfmessage_to_dict(data: TFMessage) -> dict:
             },
             'frame_id': data.header.frame_id,
         },
-        'child_frame_id': data.header.frame_id
-    }, data.transforms))
+        'child_frame_id': data.child_frame_id,
+        'transform': transform_to_dict(data.transform)
+    }
+
+def tfmessage_to_dict(data: TFMessage) -> dict:
+    return list(map(transform_stamped_to_dict, data.transforms))
 
 def compressed_image_to_dict(data: CompressedImage) -> dict:
     return {
@@ -138,186 +155,190 @@ def process_sc(sock: socket.socket, addr: any):
                     if req['call']['path'] == '/DobotServer/SetHOMECmd':
                         try:
                             res = proxy.call('/DobotServer/SetHOMECmd', SetHOMECmd)
-                            sock.send(encode_response({
-                                'status': 'ok', 
-                                'result': { 
-                                    'result': res.result, 
-                                    'queuedCmdIndex': res.queuedCmdIndex 
-                                } 
-                            }))
                         except e:
                             sock.send(encode_response({
                                 'status': 'err', 
                                 'msg': 'call failed due to "{}"'.format(e) 
                             }))
+                            return True
+                        sock.send(encode_response({
+                            'status': 'ok', 
+                            'result': { 
+                                'result': res.result, 
+                                'queuedCmdIndex': res.queuedCmdIndex 
+                            } 
+                        }))
+                        return True
                     elif req['call']['path'] == '/DobotServer/SetPTPCmd':
                         try:
                             res = proxy.call('/DobotServer/SetPTPCmd', SetPTPCmd, *(req['call']['params']))
-                            sock.send(encode_response({
-                                'status': 'ok', 
-                                'result': { 
-                                    'result': res.result, 
-                                    'queuedCmdIndex': res.queuedCmdIndex 
-                                } 
-                            }))
                         except e:
                             sock.send(encode_response({
                                 'status': 'err', 
                                 'msg': 'call failed due to "{}"'.format(e) 
                             }))
+                            return True
+                        sock.send(encode_response({
+                            'status': 'ok', 
+                            'result': { 
+                                'result': res.result, 
+                                'queuedCmdIndex': res.queuedCmdIndex 
+                            } 
+                        }))
+                        return True
                     elif req['call']['path'] == '/static_map':
                         try:
                             res = proxy.call('/static_map', GetMap, *(req['call']['params']))
-                            sock.send(encode_response({
-                                'status': 'ok', 
-                                'result': { 
-                                    'map': occupancy_grid_to_dict(res.map) 
-                                } 
-                            }))
                         except e:
                             sock.send(encode_response({
                                 'status': 'err', 
                                 'msg': 'call failed due to "{}"'.format(e) 
                             }))
+                            return True
+                        sock.send(encode_response({
+                            'status': 'ok', 
+                            'result': { 
+                                'map': occupancy_grid_to_dict(res.map) 
+                            } 
+                        }))
+                        return True
                     else:
                         sock.send(encode_response({
                             'status': 'err', 
                             'msg': 'unknown call path' 
                         }))
+                        return True
                 elif req['type'] == 'publish':
                     if req['publish']['path'] == '/move_base_simple/goal':
                         try:
                             proxy.publish('/move_base_simple/goal', PoseStamped, pose_stamped_from_dict(req['publish']['data']))
-                            sock.send(encode_response({
-                                'status': 'ok',  
-                            }))
                         except e:
                             sock.send(encode_response({
                                 'status': 'err', 
                                 'msg': 'publish failed due to "{}"'.format(e) 
                             }))
+                            return True
+                        sock.send(encode_response({
+                            'status': 'ok',  
+                        }))
+                        return True
                     else:
                         sock.send(encode_response({
                             'status': 'err', 
                             'msg': 'unknown call path' 
                         }))
+                        return True
+                elif req['type'] == 'transform':
+                    sock.send(encode_response({
+                        'status': 'err', 
+                        'msg':  'unimpl'
+                    }))
+                    return False
+                    # tf2b = tf2_ros.Buffer()
+                    # tf2l = tf2_ros.TransformListener(tf2b)
+                    # time = req['tf2subscribe'].get('time')
+                    # secs = 0
+                    # nsecs = 0
+                    # if time is not None:
+                    #     secs = time['secs']
+                    #     nsecs = time['nsecs']
+                    # try:
+                    #     trans = tf2b.lookup_transform(req['tf2subscribe']['target'], req['tf2subscribe']['source'], rospy.Time(secs, nsecs))
+                    # except e:
+                    #     sock.send(encode_response({
+                    #         'status': 'err', 
+                    #         'result':  'transform failed due to {}'.format(e)
+                    #     }))
+                    #     return True
+                    # sock.send(encode_response({
+                    #     'status': 'ok', 
+                    #     'result':  transform_stamped_to_dict(trans)
+                    # }))
+                    # return True
                 elif req['type'] == 'upgrade':
                     sock.send(encode_response({
                         'status': 'ok', 
                     }))
                     is_upgraded = True
+                    print("upgraded")
+                    return True
                 elif req['type'] == 'hello':
                     sock.send(encode_response({
                         'status': 'ok' 
                     }))
+                    print("hello")
+                    return True
                 else:
                     sock.send(encode_response({
                         'status': 'err', 
                         'msg': 'unknown type' 
                     }))
+                    return True
             else:
                 if req['type'] == 'subscribe':
+                    def on_subscribe(path: str, type: type, datacv: any) -> bool:
+                        def on_data(data: type):
+                            try:
+                                sock.send(encode_response({
+                                    'status': 'ok',
+                                    'subscription': {
+                                        'path': path,
+                                        'data': datacv(data)
+                                    }
+                                }))
+                            except:
+                                print('subscription send failed')
+                                sub.unregister()
+                        sock.send(encode_response({
+                            'status': 'ok',
+                            'seq': req['seq'],
+                        }))
+                        sub = rospy.Subscriber(path, type, on_data)
+                        return True
                     if req['subscribe']['path'] == '/map':
-                        def on_data(data: OccupancyGrid):
-                            try:
-                                sock.send(encode_response({
-                                    'status': 'ok',
-                                    'subscription': {
-                                        'path': '/map',
-                                        'data': occupancy_grid_to_dict(data)
-                                    }
-                                }))
-                            except:
-                                print('subscription send failed')
-                        sock.send(encode_response({
-                            'status': 'ok',
-                            'seq': req['seq'],
-                        }))
-                        rospy.Subscriber('/map', OccupancyGrid, on_data)
+                        return on_subscribe('/map', OccupancyGrid, occupancy_grid_to_dict)
                     elif req['subscribe']['path'] == '/usb_cam/image_correct/compressed':
-                        def on_data(data: OccupancyGrid):
-                            try:
-                                sock.send(encode_response({
-                                    'status': 'ok',
-                                    'subscription': {
-                                        'path': '/usb_cam/image_correct/compressed',
-                                        'data': compressed_image_to_dict(data)
-                                    }
-                                }))
-                            except:
-                                print('subscription send failed')
-                        sock.send(encode_response({
-                            'status': 'ok',
-                            'seq': req['seq'],
-                        }))
-                        rospy.Subscriber('/usb_cam/image_correct/compressed', CompressedImage, on_data)
+                        return on_subscribe('/usb_cam/image_correct/compressed', CompressedImage, compressed_image_to_dict)
                     elif req['subscribe']['path'] == '/tf':
-                        def on_data(data: TFMessage):
-                            try:
-                                sock.send(encode_response({
-                                    'status': 'ok',
-                                    'subscription': {
-                                        'path': '/tf',
-                                        'data': tfmessage_to_dict(data)
-                                    }
-                                }))
-                            except:
-                                print('subscription send failed')
-                        sock.send(encode_response({
-                            'status': 'ok',
-                            'seq': req['seq'],
-                        }))
-                        rospy.Subscriber('/tf', TFMessage, on_data)
+                        return on_subscribe('/tf', TFMessage, tfmessage_to_dict)
                     elif req['subscribe']['path'] == '/tf_static':
-                        def on_data(data: TFMessage):
-                            try:
-                                sock.send(encode_response({
-                                    'status': 'ok',
-                                    'subscription': {
-                                        'path': '/tf_static',
-                                        'data': tfmessage_to_dict(data)
-                                    }
-                                }))
-                            except:
-                                print('subscription send failed')
-                        sock.send(encode_response({
-                            'status': 'ok',
-                            'seq': req['seq'],
-                        }))
-                        rospy.Subscriber('/tf_static', TFMessage, on_data)
+                        return on_subscribe('/tf_static', TFMessage, tfmessage_to_dict)
                     else:
                         sock.send(encode_response({
                             'status': 'err',
                             'msg': 'unknown path'
                         }))
+                        return True
+                
+            return True
+        
         data = {}
         try:
             data = dict(json.loads(packet_content))
         except json.JSONDecodeError as e:
             if e is json.JSONDecodeError:
                 print('error: {}'.format(e))
-                return
-        process_req(data)
+                return False
+            
+        return process_req(data)
 
-    def handle_req():
-        cache = ''
-        while not rospy.is_shutdown():
-            while not (cache.isspace() or cache == ''):
-                if cache.find('\n\n') != -1:
-                    [pack, cache] = cache.split('\n\n', 1)
-                    on_packet(pack)
-            try:
-                data = sock.recv(1024)
-            except:
-                print('connection closed') 
-                break
-            if not data:
-                print('no more data') 
-                sock.close()
-                break
-            else:
-                cache += data.decode('utf-8')
-    handle_req()
+    cache = ''
+    while not rospy.is_shutdown():
+        while not (cache.isspace() or cache == ''):
+            if cache.find('\n\n') != -1:
+                [pack, cache] = cache.split('\n\n', 1)
+                try:
+                    if not on_packet(pack):
+                        return
+                except:
+                    return
+        try:
+            data = sock.recv(1024)
+        except:
+            print('connection closed') 
+            break
+        else:
+            cache += data.decode('utf-8')
 
 def bridge_server():
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
