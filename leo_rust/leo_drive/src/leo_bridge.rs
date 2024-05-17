@@ -1,18 +1,23 @@
-use std::{
-    fmt::Display,
-    io::{Read, Write},
-    net::{SocketAddr, TcpStream},
+use std::{fmt::Display, net::SocketAddr};
+
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
+    net::{
+        tcp::{OwnedReadHalf, OwnedWriteHalf},
+        TcpStream,
+    },
 };
 
 pub trait LeoBridgeProtocol {
-    fn recv(&mut self) -> Result<LeoBridgeResponse, LeoBridgeError>;
-    fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError>;
+    async fn recv(&mut self) -> Result<LeoBridgeResponse, LeoBridgeError>;
+    async fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError>;
 }
 
 #[derive(Debug)]
 pub struct LeoBridge {
     addr: SocketAddr,
-    tcp_stream: TcpStream,
+    tcp_rx: OwnedReadHalf,
+    tcp_tx: OwnedWriteHalf,
     cache: String,
 }
 
@@ -40,6 +45,13 @@ pub struct LeoBridgeRequest {
     pub call: Option<LeoBridgeRequestCall>,
     pub publish: Option<LeoBridgeRequestPublish>,
     pub subscribe: Option<LeoBridgeRequestSubscribe>,
+    pub transform: Option<LeoBridgeRequestTransform>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+pub struct LeoBridgeRequestTransform {
+    pub target: String,
+    pub source: String,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -113,34 +125,27 @@ impl std::error::Error for LeoBridgeError {}
 impl std::error::Error for LeoBridgeUpgradeError {}
 
 impl LeoBridge {
-    pub fn new<Addr: core::convert::Into<SocketAddr>>(addr: Addr) -> Result<Self, LeoBridgeError> {
+    pub async fn new<Addr: core::convert::Into<SocketAddr>>(
+        addr: Addr,
+    ) -> Result<Self, LeoBridgeError> {
         let addr: SocketAddr = addr.into();
-        let tcp_stream =
-            TcpStream::connect(addr).map_err(|err| LeoBridgeError::Network(err.to_string()))?;
+        let (tcp_rx, tcp_tx) = TcpStream::connect(addr)
+            .await
+            .map_err(|err| LeoBridgeError::Network(err.to_string()))?
+            .into_split();
         Ok(Self {
             addr,
-            tcp_stream,
+            tcp_rx,
+            tcp_tx,
             cache: "".to_string(),
         })
-    }
-
-    pub fn from_stream<Addr: core::convert::Into<SocketAddr>>(
-        addr: Addr,
-        stream: TcpStream,
-    ) -> Self {
-        let addr: SocketAddr = addr.into();
-        Self {
-            addr,
-            tcp_stream: stream,
-            cache: "".to_string(),
-        }
     }
 
     pub fn addr(&self) -> SocketAddr {
         self.addr
     }
 
-    pub fn call(
+    pub async fn call(
         &mut self,
         path: impl AsRef<str>,
         params: Vec<serde_json::Value>,
@@ -154,9 +159,10 @@ impl LeoBridge {
             }),
             ..Default::default()
         })
+        .await
     }
 
-    pub fn publish(
+    pub async fn publish(
         &mut self,
         path: impl AsRef<str>,
         data: serde_json::Value,
@@ -170,13 +176,17 @@ impl LeoBridge {
             }),
             ..Default::default()
         })
+        .await
     }
 
-    pub fn upgrade(mut self) -> Result<LeoBridgeUpgraded, LeoBridgeUpgradeError> {
-        match self.request(LeoBridgeRequest {
-            ty: "upgrade".to_string(),
-            ..Default::default()
-        }) {
+    pub async fn upgrade(mut self) -> Result<LeoBridgeUpgraded, LeoBridgeUpgradeError> {
+        match self
+            .request(LeoBridgeRequest {
+                ty: "upgrade".to_string(),
+                ..Default::default()
+            })
+            .await
+        {
             Ok(res) => {
                 if res.status == "ok" {
                     Ok(LeoBridgeUpgraded {
@@ -198,56 +208,77 @@ impl LeoBridge {
         }
     }
 
-    pub fn request(&mut self, req: LeoBridgeRequest) -> Result<LeoBridgeResponse, LeoBridgeError> {
-        self.send(req)?;
-        self.recv()
+    pub async fn request(
+        &mut self,
+        req: LeoBridgeRequest,
+    ) -> Result<LeoBridgeResponse, LeoBridgeError> {
+        self.send(req).await?;
+        self.recv().await
     }
 
-    pub fn stream(&self) -> Result<TcpStream, LeoBridgeError> {
-        self.tcp_stream
-            .try_clone()
-            .map_err(|err| LeoBridgeError::Network(err.to_string()))
+    // pub async fn transform(
+    //     &mut self,
+    //     target: impl Into<String>,
+    //     source: impl Into<String>,
+    // ) -> Result<LeoBridgeResponse, LeoBridgeError> {
+    //     self.request(LeoBridgeRequest {
+    //         ty: "transform".to_string(),
+    //         transform: Some(LeoBridgeRequestTransform {
+    //             target: target.into(),
+    //             source: source.into(),
+    //         }),
+    //         ..Default::default()
+    //     })
+    //     .await
+    // }
+}
+
+async fn leo_recv<R>(rx: &mut R, cache: &mut String) -> Result<LeoBridgeResponse, LeoBridgeError>
+where
+    R: AsyncRead + Unpin,
+{
+    let mut buf = [0u8; 1024];
+    loop {
+        let len = rx
+            .read(&mut buf)
+            .await
+            .map_err(|err| LeoBridgeError::Network(err.to_string()))?;
+        *cache += String::from_utf8(buf[..len].into())
+            .map_err(|err| LeoBridgeError::Decode(err.to_string()))?
+            .as_str();
+        if let Some((pack, rest)) = cache.to_owned().split_once("\n\n") {
+            *cache = rest.to_string();
+            break serde_json::from_str::<LeoBridgeResponse>(pack)
+                .map_err(|err| LeoBridgeError::Deserialize(err.to_string()));
+        }
     }
 }
 
 impl LeoBridgeProtocol for LeoBridge {
-    fn recv(&mut self) -> Result<LeoBridgeResponse, LeoBridgeError> {
-        let mut buf = [0u8; 1024];
-        loop {
-            let len = self
-                .tcp_stream
-                .read(&mut buf)
-                .map_err(|err| LeoBridgeError::Network(err.to_string()))?;
-            self.cache += String::from_utf8(buf[..len].into())
-                .map_err(|err| LeoBridgeError::Decode(err.to_string()))?
-                .as_str();
-            if let Some((pack, rest)) = self.cache.to_owned().split_once("\n\n") {
-                self.cache = rest.to_string();
-                break serde_json::from_str::<LeoBridgeResponse>(pack)
-                    .map_err(|err| LeoBridgeError::Deserialize(err.to_string()));
-            }
-        }
+    async fn recv(&mut self) -> Result<LeoBridgeResponse, LeoBridgeError> {
+        leo_recv(&mut self.tcp_rx, &mut self.cache).await
     }
 
-    fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError> {
-        self.tcp_stream
+    async fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError> {
+        self.tcp_tx
             .write_all(
                 (serde_json::to_string(&req)
                     .map_err(|err| LeoBridgeError::Serialize(err.to_string()))?
                     + "\n\n")
                     .as_bytes(),
             )
+            .await
             .map_err(|err| LeoBridgeError::Network(err.to_string()))
     }
 }
 
 impl LeoBridgeProtocol for LeoBridgeUpgraded {
-    fn recv(&mut self) -> Result<LeoBridgeResponse, LeoBridgeError> {
-        self.bridge.recv()
+    async fn recv(&mut self) -> Result<LeoBridgeResponse, LeoBridgeError> {
+        self.bridge.recv().await
     }
 
-    fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError> {
-        self.bridge.send(req)
+    async fn send(&mut self, req: LeoBridgeRequest) -> Result<(), LeoBridgeError> {
+        self.bridge.send(req).await
     }
 }
 
@@ -256,13 +287,15 @@ impl LeoBridgeUpgraded {
         self.bridge.addr
     }
 
-    pub fn subscribe(&mut self, path: impl Into<String>) -> Result<(), LeoBridgeError> {
-        let res = self.send(LeoBridgeRequest {
-            ty: "subscribe".to_string(),
-            seq: Some(self.seq),
-            subscribe: Some(LeoBridgeRequestSubscribe { path: path.into() }),
-            ..Default::default()
-        });
+    pub async fn subscribe(&mut self, path: impl Into<String>) -> Result<(), LeoBridgeError> {
+        let res = self
+            .send(LeoBridgeRequest {
+                ty: "subscribe".to_string(),
+                seq: Some(self.seq),
+                subscribe: Some(LeoBridgeRequestSubscribe { path: path.into() }),
+                ..Default::default()
+            })
+            .await;
         self.seq += 1;
         res
     }
@@ -282,28 +315,20 @@ impl LeoBridgeUpgraded {
         }))
     }
 
-    pub fn run_subscribe_loop(&mut self) -> Result<std::thread::JoinHandle<()>, LeoBridgeError> {
-        let bridge = LeoBridge {
-            addr: self.addr(),
-            tcp_stream: self.bridge.stream()?,
-            cache: String::new(),
-        };
+    pub async fn run_subscribe_loop(&mut self) -> Result<(), LeoBridgeError> {
         let mut callbacks = vec![];
         while let Some(callback) = self.callbacks.pop() {
             callbacks.push(callback);
         }
-        Ok(std::thread::spawn(move || {
-            let mut bridge = bridge;
-            loop {
-                match bridge.recv() {
-                    Err(_err) => return,
-                    Ok(res) => {
-                        callbacks.iter().for_each(|callback| {
-                            callback(&res);
-                        });
-                    }
+        loop {
+            match self.recv().await {
+                Err(err) => return Err(err),
+                Ok(res) => {
+                    callbacks.iter().for_each(|callback| {
+                        callback(&res);
+                    });
                 }
             }
-        }))
+        }
     }
 }

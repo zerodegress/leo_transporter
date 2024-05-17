@@ -3,6 +3,7 @@ use std::{error::Error, fmt::Display, net::SocketAddr};
 use serde_json::json;
 
 use crate::{
+    data::TransformStamped,
     leo_bridge::{LeoBridge, LeoBridgeRequestCall},
     LeoBridgeRequest,
 };
@@ -41,20 +42,20 @@ pub struct Leo {
 }
 
 impl Leo {
-    pub fn new<Addr: core::convert::Into<SocketAddr>>(
+    pub async fn new<Addr: core::convert::Into<SocketAddr>>(
         bridge_addr: Addr,
     ) -> Result<Self, LeoNewError> {
         let addr: SocketAddr = bridge_addr.into();
         Ok(Leo {
             addr,
-            bridge: LeoBridge::new(addr).map_err(|err| LeoNewError {
+            bridge: LeoBridge::new(addr).await.map_err(|err| LeoNewError {
                 err: Box::new(err),
                 msg: "init failed".to_string(),
             })?,
         })
     }
 
-    pub fn set_home_cmd(&mut self) -> Result<(), LeoError> {
+    pub async fn set_home_cmd(&mut self) -> Result<(), LeoError> {
         self.bridge
             .request(LeoBridgeRequest {
                 ty: "call".to_string(),
@@ -64,6 +65,7 @@ impl Leo {
                 }),
                 ..Default::default()
             })
+            .await
             .map_err(|err| LeoError {
                 err: Box::new(err),
                 msg: "bridge call failed".to_string(),
@@ -80,7 +82,7 @@ impl Leo {
             })
     }
 
-    pub fn set_ptp_cmd(
+    pub async fn set_ptp_cmd(
         &mut self,
         mode: i32,
         x: i32,
@@ -97,6 +99,7 @@ impl Leo {
                 }),
                 ..Default::default()
             })
+            .await
             .map_err(|err| LeoError {
                 err: Box::new(err),
                 msg: "bridge call failed".to_string(),
@@ -113,7 +116,35 @@ impl Leo {
             })
     }
 
-    pub fn static_map(&mut self) -> Result<serde_json::Value, LeoError> {
+    // pub async fn transform(
+    //     &mut self,
+    //     target: impl Into<String>,
+    //     source: impl Into<String>,
+    // ) -> Result<TransformStamped, LeoError> {
+    //     self.bridge
+    //         .transform(target, source)
+    //         .await
+    //         .map_err(|err| LeoError {
+    //             err: Box::new(err),
+    //             msg: "Transform failed".to_string(),
+    //         })
+    //         .and_then(|res| {
+    //             if res.status != "ok" {
+    //                 Err(LeoError {
+    //                     err: Box::new(std::io::Error::new(std::io::ErrorKind::Other, "")),
+    //                     msg: res.msg.unwrap_or_default(),
+    //                 })
+    //             } else {
+    //                 serde_json::from_value(res.result.unwrap_or_default()).map_err(|err| LeoError {
+    //                     err: Box::new(err),
+    //                     msg: "Deserialize failed".to_string(),
+    //                 })
+    //             }
+    //         })?;
+    //     todo!()
+    // }
+
+    pub async fn static_map(&mut self) -> Result<serde_json::Value, LeoError> {
         self.bridge
             .request(LeoBridgeRequest {
                 ty: "call".to_string(),
@@ -123,6 +154,7 @@ impl Leo {
                 }),
                 ..Default::default()
             })
+            .await
             .map_err(|err| LeoError {
                 err: Box::new(err),
                 msg: "bridge call failed".to_string(),
@@ -139,22 +171,22 @@ impl Leo {
             })
     }
 
-    pub fn subscribe(
+    pub async fn subscribe(
         &mut self,
         path: impl Into<String>,
         callback: Box<dyn Fn(&serde_json::Value) + Send + Sync + 'static>,
-    ) -> Result<std::thread::JoinHandle<()>, LeoError> {
-        let bridge = LeoBridge::new(self.addr).map_err(|err| LeoError {
+    ) -> Result<tokio::task::JoinHandle<Result<(), LeoError>>, LeoError> {
+        let bridge = LeoBridge::new(self.addr).await.map_err(|err| LeoError {
             err: Box::new(err),
             msg: "init failed".to_string(),
         })?;
-        let mut bridge = bridge.upgrade().map_err(|err| LeoError {
+        let mut bridge = bridge.upgrade().await.map_err(|err| LeoError {
             err: Box::new(err),
             msg: "upgrade failed".to_string(),
         })?;
 
         let path: String = path.into();
-        bridge.subscribe(&path).map_err(|err| LeoError {
+        bridge.subscribe(&path).await.map_err(|err| LeoError {
             err: Box::new(err),
             msg: "run subscribe failed".to_string(),
         })?;
@@ -164,9 +196,11 @@ impl Leo {
                 callback(&res.subscription.as_ref().unwrap().data);
             }),
         );
-        bridge.run_subscribe_loop().map_err(|err| LeoError {
-            err: Box::new(err),
-            msg: "run subscribe failed".to_string(),
-        })
+        Ok(tokio::spawn(async move {
+            bridge.run_subscribe_loop().await.map_err(|err| LeoError {
+                err: Box::new(err),
+                msg: "run subscribe failed".to_string(),
+            })
+        }))
     }
 }
