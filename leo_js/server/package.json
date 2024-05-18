@@ -1,5 +1,5 @@
 {
-  "name": "leo_js",
+  "name": "@leojs/server",
   "version": "1.0.0",
   "description": "",
   "main": "dist/index.js",
@@ -15,18 +15,20 @@
     "@babel/plugin-transform-runtime": "^7.24.3",
     "@babel/preset-env": "^7.24.5",
     "@rollup/plugin-alias": "^5.1.0",
-    "@rollup/plugin-babel": "^6.0.4",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-node-resolve": "^15.2.3",
-    "@rollup/plugin-terser": "^0.4.4",
-    "@rollup/plugin-typescript": "^11.1.6",
+    "@rollup/plugin-swc": "^0.3.0",
     "@types/node": "^4.9.5",
     "rollup": "^4.17.2",
     "tslib": "^2.6.2",
     "typescript": "^5.4.5"
   },
   "dependencies": {
+    "@rollup/plugin-json": "^6.1.0",
+    "@types/websocket": "^1.0.10",
+    "core-js": "^3.37.1",
     "rosnodejs": "^3.1.0",
-    "rosnodejs2": "npm:rosnodejs@^2.2.0"
+    "rosnodejs2": "npm:rosnodejs@^2.2.0",
+    "websocket": "^1.0.35"
   }
 }
