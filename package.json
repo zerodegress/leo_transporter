@@ -4,13 +4,12 @@
   "description": "",
   "private": "true",
   "scripts": {
-    "build": "pnpm run --filter leo_js build"
+    "build": "pnpm run --filter @leojs/server build && pnpm run --filter @leojs/web build"
   },
   "keywords": [],
   "author": "",
   "license": "",
   "devDependencies": {
-    "prettier": "^3.2.5",
-    "typescript": "^5.4.5"
+    "prettier": "^3.2.5"
   }
 }
