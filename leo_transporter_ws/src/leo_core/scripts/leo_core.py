@@ -21,7 +21,7 @@ class LEOCore:
         rospy.loginfo("机械臂JUMP模式参数设置响应：{}".format(response))
 
     def _dobot_set_position(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0):
-        now_x, now_y, now_z, now_r = self._dobot_get_position()
+        now_x, now_y, now_z, now_r, now_angle = self._dobot_get_position()
         # 构造请求
         request = SetPTPCmdRequest()
         request.ptpMode = ptpMode
@@ -37,16 +37,26 @@ class LEOCore:
         
         # 0-2：笛卡尔坐标
         if ptpMode in [0,1,2]:
-            self._dobot_position_wait(x,y,z,r)
+            self._dobot_position_wait(True,x,y,z,r)
+        # 3-5：关节坐标
+        elif ptpMode in [3,4,5]:
+            self._dobot_position_wait(False,x,y,z,r)
+        # 6：关节坐标增量
+        elif ptpMode == 6:
+            x += now_angle[0]
+            y += now_angle[1]
+            z += now_angle[2]
+            r += now_angle[3]
+            self._dobot_position_wait(False,x,y,z,r)
         # 7-9：笛卡尔坐标增量
         elif ptpMode in [7,8,9]:
             x += now_x
             y += now_y
             z += now_z
             r += now_r
-            self._dobot_position_wait(x,y,z,r)
+            self._dobot_position_wait(True,x,y,z,r)
         else:
-            rospy.logerr("机械臂关节坐标系暂不支持等待函数！需要自行延迟等待！")
+            rospy.logerr("ptpMode数值错误，传入数值：{}".format(ptpMode))
 
     def _dobot_set_home(self):
         self._dobot_set_position(0,200,0,100,0) # 安全复位
@@ -67,14 +77,20 @@ class LEOCore:
     def _dobot_get_position(self):
         response = self.client_dobot_get_pose.call()
         rospy.logdebug("机械臂当前位置：({},{},{},{})".format(response.x,response.y,response.z,response.r))
-        return response.x, response.y, response.z, response.r
+        rospy.logdebug("机械臂当前关节角度：({},{},{},{})".format(response.jointAngle[0],response.jointAngle[1],response.jointAngle[2],response.jointAngle[3]))
+        return response.x, response.y, response.z, response.r, response.jointAngle
 
     # 等待机械臂当前位置与发布位置小于误差
-    def _dobot_position_wait(self, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
+    # XYZmod:bool = True -> 笛卡尔坐标系 False -> 关节坐标系
+    def _dobot_position_wait(self, XYZmod:bool, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
         while True:
-            now_x, now_y, now_z, now_r = self._dobot_get_position()
-            if abs(now_x-expected_x) < self.dobot_error and abs(now_y-expected_y) < self.dobot_error and abs(now_z-expected_z) < self.dobot_error and abs(now_r-expected_r) < self.dobot_error:
-                break
+            now_x, now_y, now_z, now_r, now_angle = self._dobot_get_position()
+            if XYZmod: # 笛卡尔坐标系
+                if abs(now_x-expected_x) < self.dobot_error and abs(now_y-expected_y) < self.dobot_error and abs(now_z-expected_z) < self.dobot_error and abs(now_r-expected_r) < self.dobot_error:
+                    break
+            else: # 关节坐标系
+                if abs(now_angle[0]-expected_x) < self.dobot_error and abs(now_angle[1]-expected_y) < self.dobot_error and abs(now_angle[2]-expected_z) < self.dobot_error and abs(now_angle[3]-expected_r) < self.dobot_error:
+                    break
             rospy.sleep(0.1)
 
     # 判断小车位置是否到达目标位置 True->到达 False->未到达
