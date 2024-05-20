@@ -34,12 +34,18 @@ class LEOCore:
         response = self.client_dobot_ptp.call(request)
         rospy.logdebug("机械臂位置设置请求响应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
         
-        if ptpMode > 5:
-            now_x, now_y, now_z, now_r = self._dobot_get_position()
-            # self._dobot_position_wait(now_x+x,now_y+y,now_z+z,now_r+r)
-        else :
+        # 0-2：笛卡尔坐标
+        if ptpMode in [0,1,2]:
             self._dobot_position_wait(x,y,z,r)
-    
+        # 7-9：笛卡尔坐标增量
+        elif ptpMode in [7,8,9]:
+            now_x, now_y, now_z, now_r = self._dobot_get_position()
+            x += now_x
+            y += now_y
+            z += now_z
+            self._dobot_position_wait(x,y,z,r)
+        else:
+            rospy.logerr("机械臂关节坐标系暂不支持等待函数！需要自行延迟等待！")
 
     def _dobot_set_home(self):
         self._dobot_set_position(0,200,0,100,0) # 安全复位
