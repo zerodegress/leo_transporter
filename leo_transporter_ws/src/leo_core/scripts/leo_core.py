@@ -21,6 +21,7 @@ class LEOCore:
         rospy.loginfo("机械臂JUMP模式参数设置响应：{}".format(response))
 
     def _dobot_set_position(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0):
+        now_x, now_y, now_z, now_r = self._dobot_get_position()
         # 构造请求
         request = SetPTPCmdRequest()
         request.ptpMode = ptpMode
@@ -28,7 +29,7 @@ class LEOCore:
         request.y = y
         request.z = z
         request.r = r
-        rospy.logdebug("机械臂位置设置请求参数：ptpMode：{}，位置：({},{},{})，角度r：{}".format(ptpMode,x,y,z,r))
+        rospy.logdebug("机械臂位置设置请求参数：ptpMode：{}，({},{},{},{})".format(ptpMode,x,y,z,r))
 
         # 发送请求
         response = self.client_dobot_ptp.call(request)
@@ -39,10 +40,10 @@ class LEOCore:
             self._dobot_position_wait(x,y,z,r)
         # 7-9：笛卡尔坐标增量
         elif ptpMode in [7,8,9]:
-            now_x, now_y, now_z, now_r = self._dobot_get_position()
             x += now_x
             y += now_y
             z += now_z
+            r += now_r
             self._dobot_position_wait(x,y,z,r)
         else:
             rospy.logerr("机械臂关节坐标系暂不支持等待函数！需要自行延迟等待！")
