@@ -11,7 +11,7 @@ class LEOCore:
     # 参数设置区
     dobot_error = 0.1 # 机械臂误差
     apriltag_rate = 1000 # AprilTag坐标系转换比例( AprilTag：单位m，机械臂：单位mm)
-    grab_height = -25 # 机械臂抓取高度
+    grab_height = 10 # 机械臂抓取高度
 
     def _dobot_set_ptp_jump_params(self, jump_height:float, z_limit:float):
         request = SetPTPJumpParamsRequest()
@@ -194,9 +194,28 @@ class LEOCore:
         self._dobot_set_home() # 开始复位
         rospy.sleep(25) # 等待机械臂复位完成
         self._driver_set_status(False) # 默认设置状态Flase
-        self._dobot_set_position(0,0,200,-20,0) # 机械臂调制正前方
+        self._dobot_set_position(0,0,200,0,0) # 机械臂调制正前方
         rospy.loginfo("LEOCore初始化成功！")
 
 
 if __name__ == "__main__":
     leo = LEOCore()
+          
+    while not rospy.is_shutdown():
+        leo._driver_position_wait() # 等待达到目标位置
+        main_msg = rospy.wait_for_message("target_to_dobot_point", TargetAprilTag)
+        if main_msg.id != 0: 
+
+            leo._dobot_track_april_tag(1)
+            leo._dobot_set_position(7,0,0,-20,0)
+
+            # leo._dobot_set_position(0,0,200,-10,0) # 机械臂调制正前方准备吸取
+            leo._dobot_set_SuctionCup(1,1)
+            leo._dobot_set_position(1,0,200,100,0) # 抬起机械臂
+            leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
+            leo._dobot_set_position(0,300,0,0,0) # 转动机械臂到右侧伸出机械臂
+            leo._dobot_set_SuctionCup(0,1)
+            leo._dobot_set_position(0,0,200,10,0) # 机械臂调制正前方
+            leo._driver_set_status(False) #恢复成flase
+        else:
+            leo._driver_set_status(False) #恢复成flase
