@@ -86,7 +86,7 @@ class LEOCore:
     # 等待机械臂当前位置与发布位置小于误差
     # XYZmod:bool = True -> 笛卡尔坐标系 False -> 关节坐标系
     def _dobot_position_wait(self, XYZmod:bool, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
-        while True:
+        while not rospy.is_shutdown():
             now_x, now_y, now_z, now_r, now_angle = self._dobot_get_position()
             if XYZmod: # 笛卡尔坐标系
                 if abs(now_x-expected_x) < self.dobot_error and abs(now_y-expected_y) < self.dobot_error and abs(now_z-expected_z) < self.dobot_error and abs(now_r-expected_r) < self.dobot_error:
@@ -112,7 +112,7 @@ class LEOCore:
 
     # 根据ROS参数服务器判断小车位置是否到达目标位置
     def _driver_position_wait_param_status(self):
-        while True:
+        while not rospy.is_shutdown():
             if self._driver_get_status():
                 break
             rospy.sleep(0.1)
@@ -200,4 +200,3 @@ class LEOCore:
 
 if __name__ == "__main__":
     leo = LEOCore()
-    leo._driver_set_position(3,0,0,180)
