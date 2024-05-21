@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 
 import rospy
+import geometry_msgs.msg
+from tf.transformations import quaternion_from_euler
+
 from dobot_msgs.srv import SetPTPJumpParams, SetPTPJumpParamsRequest, SetPTPCmd, SetPTPCmdRequest, SetHOMECmd, SetHOMECmdRequest, SetEndEffectorSuctionCup, SetEndEffectorSuctionCupRequest, GetPose
 from move_grab.msg import TargetAprilTag
 
@@ -107,11 +110,45 @@ class LEOCore:
             rospy.set_param("driver_is_arrive",False)
             rospy.logdebug("参数服务器driver_is_arrive设置为False")
 
-    def _driver_position_wait(self):
+    # 根据ROS参数服务器判断小车位置是否到达目标位置
+    def _driver_position_wait_param_status(self):
         while True:
             if self._driver_get_status():
                 break
             rospy.sleep(0.1)
+            
+    def drive_get_position(self):
+        pass
+
+    def _driver_position_wait(self, x:float, y:float, z:float = 0.0, angle:float = 0.0):
+        pass
+
+    # 设置小车目标位置
+    # 单位：x、y、z:米(m) angle:度(°)
+    def _driver_set_position(self, x:float, y:float, z:float = 0.0, angle:float = 0.0):
+
+        quat = quaternion_from_euler(0, 0, angle / 57.3)
+
+        driver_pose_msg = geometry_msgs.msg.PoseStamped()
+        # Header
+        driver_pose_msg.header.stamp = rospy.Time.now()
+        driver_pose_msg.header.frame_id = "map"
+        # Pose-Position位置
+        driver_pose_msg.pose.position.x = x
+        driver_pose_msg.pose.position.y = y
+        driver_pose_msg.pose.position.z = z
+        # Pose-Orientation方向
+        driver_pose_msg.pose.orientation.x = quat[0]
+        driver_pose_msg.pose.orientation.y = quat[1]
+        driver_pose_msg.pose.orientation.z = quat[2]
+        driver_pose_msg.pose.orientation.w = quat[3]
+
+        # 发布消息
+        self.driver_pose_pub.publish(driver_pose_msg)
+        rospy.sleep(0.1)
+        self.driver_pose_pub.publish(driver_pose_msg)
+        rospy.loginfo("小车目标位置设置：({},{},{})，朝向：{}".format(x,y,z,angle))
+        #self._driver_position_wait()
 
     def _april_tag_get_position(self, tag_id:int):
         x, y, z = 0, 0, 0
@@ -134,6 +171,9 @@ class LEOCore:
 
     def __init__(self):
         rospy.init_node("LEOCore", anonymous=True)
+
+        # 设置相关发布者
+        self.driver_pose_pub = rospy.Publisher("/move_base_simple/goal", geometry_msgs.msg.PoseStamped, queue_size=10)
 
         # 设置相关客户端
         self.client_dobot_ptp_jump_params = rospy.ServiceProxy("/DobotServer/SetPTPJumpParams", SetPTPJumpParams)
@@ -160,3 +200,4 @@ class LEOCore:
 
 if __name__ == "__main__":
     leo = LEOCore()
+    leo._driver_set_position(3,0,0,180)

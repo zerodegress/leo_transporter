@@ -8,8 +8,9 @@ project(leo_core)
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS
-  dobot_msgs
   rospy
+  geometry_msgs
+  dobot_msgs
   move_grab
 )
 
