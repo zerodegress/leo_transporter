@@ -11,8 +11,9 @@ const data = {
 }
 
 Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
-  () => {
+  async () => {
     const nh = Rosnodejs.nh
+    const topicInfo = await nh.getTopicTypes()
     const webServer = http.createServer((req, res) => {
       if (req.url == '/api/map') {
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -56,21 +57,29 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
       fragmentOutgoingMessages: false,
     })
     wsServer.addListener('request', req => {
-      if (req.httpRequest.url === '/ws/map') {
+      if (!req.httpRequest.url) {
+        return req.reject()
+      }
+      if (req.httpRequest.url.startsWith('/ws/topic/')) {
+        const matches = /^\/ws\/topic\/([^/]+)$/.exec(req.httpRequest.url)
+        if (!matches) {
+          return req.reject()
+        }
+        const topic = '/' + matches[1].trim().replace(/^\/+/, '')
+        const type = topicInfo.topics.find(top => top.name == topic)?.type
+        if (!type) {
+          return req.reject()
+        }
         const conn = req.accept(null, req.origin)
-        const sub = nh.subscribe(
-          '/map',
-          'nav_msgs/OccupancyGrid',
-          (msg: OccupancyGrid) => {
-            conn.sendBytes(new Buffer(JSON.stringify(msg)))
-          },
-        )
+        const sub = nh.subscribe(topic, type, msg => {
+          conn.sendBytes(new Buffer(JSON.stringify(msg)))
+        })
 
         conn.addListener('close', () => {
           sub.shutdown()
         })
       } else {
-        req.reject()
+        return req.reject()
       }
     })
   },

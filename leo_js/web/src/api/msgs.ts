@@ -4,6 +4,21 @@ export type OccupancyGrid = {
   data: number[]
 }
 
+export type TFMessage = {
+  transforms: TransformStamped[]
+}
+
+export type TransformStamped = {
+  header: Header
+  child_frame_id: string
+  transform: Transform
+}
+
+export type Transform = {
+  translation: Point
+  rotation: Quaternion
+}
+
 export type Point = {
   x: number
   y: number

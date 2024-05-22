@@ -1,10 +1,12 @@
-import { OccupancyGrid } from '../api/msgs'
+import { OccupancyGrid, TFMessage } from '../api/msgs'
 
-export type WsPath = '/ws/map'
+export type WsPath = '/ws/topic/map' | '/ws/topic/tf'
 
-type SelectDataByPath<Path extends WsPath> = Path extends '/ws/map'
+type SelectDataByPath<Path extends WsPath> = Path extends '/ws/topic/map'
   ? OccupancyGrid
-  : never
+  : Path extends '/ws/topic/tf'
+    ? TFMessage
+    : never
 
 export const createWebSocket = <Path extends WsPath>(
   path: Path,
@@ -15,7 +17,7 @@ export const createWebSocket = <Path extends WsPath>(
     console.log('ws established!')
   })
   switch (path) {
-    case '/ws/map':
+    case '/ws/topic/map':
       ws.addEventListener('message', ev => {
         console.log('recv')
         ;(ev.data as unknown as Blob).text().then(data => {
@@ -23,6 +25,13 @@ export const createWebSocket = <Path extends WsPath>(
         })
       })
       break
+    case '/ws/topic/tf':
+      ws.addEventListener('message', ev => {
+        console.log('recv')
+        ;(ev.data as unknown as Blob).text().then(data => {
+          callback(JSON.parse(data))
+        })
+      })
   }
   return ws
 }
