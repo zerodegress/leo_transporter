@@ -6,7 +6,7 @@ from actionlib_msgs.msg import _GoalStatusArray
 from tf.transformations import quaternion_from_euler
 
 from dobot_msgs.srv import SetPTPJumpParams, SetPTPJumpParamsRequest, SetPTPCmd, SetPTPCmdRequest, SetHOMECmd, SetHOMECmdRequest, SetEndEffectorSuctionCup, SetEndEffectorSuctionCupRequest, GetPose
-from move_grab.msg import TargetAprilTag
+from apriltag_msg.msg import TargetAprilTag
 
 class LEOCore:
     # 参数设置区
