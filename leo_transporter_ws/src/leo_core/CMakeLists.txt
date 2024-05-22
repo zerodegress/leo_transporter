@@ -10,6 +10,7 @@ project(leo_core)
 find_package(catkin REQUIRED COMPONENTS
   rospy
   geometry_msgs
+  move_base
   dobot_msgs
   move_grab
 )
