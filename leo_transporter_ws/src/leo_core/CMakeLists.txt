@@ -10,9 +10,10 @@ project(leo_core)
 find_package(catkin REQUIRED COMPONENTS
   rospy
   geometry_msgs
+  actionlib
   move_base
   dobot_msgs
-  move_grab
+  apriltag_msgs
 )
 
 ## System dependencies are found with CMake's conventions

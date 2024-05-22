@@ -52,18 +52,21 @@
 
   <build_depend>rospy</build_depend>
   <build_depend>geometry_msgs</build_depend>
+  <build_depend>actionlib</build_depend>
   <build_depend>move_base</build_depend>
   <build_depend>dobot_msgs</build_depend>
   <build_depend>move_grab</build_depend>
 
   <build_export_depend>rospy</build_export_depend>
   <build_export_depend>geometry_msgs</build_export_depend>
+  <build_depend>actionlib</build_depend>
   <build_depend>move_base</build_depend>
   <build_export_depend>dobot_msgs</build_export_depend>
   <build_export_depend>move_grab</build_export_depend>
 
   <exec_depend>rospy</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
+  <build_depend>actionlib</build_depend>
   <build_depend>move_base</build_depend>
   <exec_depend>dobot_msgs</exec_depend>
   <exec_depend>move_grab</exec_depend>
