@@ -51,7 +51,7 @@ const App = () => {
     }
   })
 
-  const mapSocket = createWebSocket('/ws/topic/map', map => {
+  const mapSocket = createWebSocket('/ws/ros/topic/map', map => {
     const canva = canvas()
     if(!canva) {
       setMapCache(prev => [...prev, map])
@@ -60,7 +60,7 @@ const App = () => {
     renderMap(map, canva)
   })
 
-  const tfSocket = createWebSocket('/ws/topic/tf', tf => {
+  const tfSocket = createWebSocket('/ws/ros/topic/tf', tf => {
     //console.log(tf.transforms[0].header)
   })
   
