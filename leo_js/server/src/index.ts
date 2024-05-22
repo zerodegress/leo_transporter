@@ -72,6 +72,30 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
             })
             return
           }
+          case '/api/ros/publish': {
+            let data = ''
+            req.on('data', (chunk: string) => {
+              data += chunk.toString()
+            })
+            req.on('end', () => {
+              const {
+                path,
+                type,
+                msg,
+              }: {
+                path: string
+                type: string
+                msg: Record<string, unknown>
+              } = JSON.parse(data)
+              nh.advertise(path, type).publish(msg)
+              res.end(
+                JSON.stringify({
+                  status: 'ok',
+                }),
+              )
+            })
+            return
+          }
         }
       }
     })
