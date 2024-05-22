@@ -11,39 +11,91 @@ const data = {
 }
 
 Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
-  () => {
+  async () => {
     const nh = Rosnodejs.nh
+    const topicInfo = await nh.getTopicTypes()
     const webServer = http.createServer((req, res) => {
-      if (req.url == '/api/map') {
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        return res.end(
-          data.map
-            ? JSON.stringify({
-                status: 'ok',
-                data: data.map,
-              })
-            : JSON.stringify({
-                status: 'err',
-                msg: 'not prepared',
-              }),
-        )
-      } else if (req.url == '/web' || req.url == '/') {
-        res.writeHead(302, { Location: '/index.html' })
-        return res.end()
-      } else {
-        const url = new URL(`file://${req.url}`)
-        const _pat = url.pathname
-        const pat = _pat.replace(/^\//, './')
-        if (fs.existsSync(pat)) {
-          if (pat.endsWith('.js')) {
-            res.writeHead(200, { 'Content-Type': 'text/javascript' })
-          } else if (pat.endsWith('.html')) {
-            res.writeHead(200, { 'Content-Type': 'text/html' })
-          }
-          return res.end(fs.readFileSync(pat))
-        } else {
+      if (req.method?.toUpperCase() == 'GET') {
+        if (!req.url) {
           res.writeHead(404)
-          return res.end(`Not Found ${pat}`)
+          return res.end()
+        }
+        const url = new URL(req.url, 'http://0.0.0.0')
+        switch (url.pathname) {
+          case '/':
+          case '/web':
+            res.writeHead(302, { Location: '/index.html' })
+            return res.end()
+          default: {
+            const pat = url.pathname.replace(/^\//, './')
+            if (fs.existsSync(pat)) {
+              if (pat.endsWith('.js')) {
+                res.writeHead(200, { 'Content-Type': 'text/javascript' })
+              } else if (pat.endsWith('.html')) {
+                res.writeHead(200, { 'Content-Type': 'text/html' })
+              }
+              return res.end(fs.readFileSync(pat))
+            } else {
+              res.writeHead(404)
+              return res.end(`Not Found ${pat}`)
+            }
+          }
+        }
+      } else if (req.method?.toUpperCase() == 'POST') {
+        if (!req.url) {
+          res.writeHead(404)
+          return res.end()
+        }
+        const url = new URL(req.url, 'http://0.0.0.0')
+        switch (url.pathname) {
+          case '/api/ros/call': {
+            let data = ''
+            req.on('data', (chunk: string) => {
+              data += chunk.toString()
+            })
+            req.on('end', () => {
+              const {
+                path,
+                type,
+                params,
+              }: {
+                path: string
+                type: string
+                params: Record<string, unknown>
+              } = JSON.parse(data)
+              nh.serviceClient(path, type)
+                .call(params)
+                .then((result: unknown) => {
+                  console.log(result)
+                  res.end(JSON.stringify(result))
+                })
+            })
+            return
+          }
+          case '/api/ros/publish': {
+            let data = ''
+            req.on('data', (chunk: string) => {
+              data += chunk.toString()
+            })
+            req.on('end', () => {
+              const {
+                path,
+                type,
+                msg,
+              }: {
+                path: string
+                type: string
+                msg: Record<string, unknown>
+              } = JSON.parse(data)
+              nh.advertise(path, type).publish(msg)
+              res.end(
+                JSON.stringify({
+                  status: 'ok',
+                }),
+              )
+            })
+            return
+          }
         }
       }
     })
@@ -56,21 +108,29 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
       fragmentOutgoingMessages: false,
     })
     wsServer.addListener('request', req => {
-      if (req.httpRequest.url === '/ws/map') {
+      if (!req.httpRequest.url) {
+        return req.reject()
+      }
+      if (req.httpRequest.url.startsWith('/ws/ros/topic/')) {
+        const matches = /^\/ws\/ros\/topic\/([^/]+)$/.exec(req.httpRequest.url)
+        if (!matches) {
+          return req.reject()
+        }
+        const topic = '/' + matches[1].trim().replace(/^\/+/, '')
+        const type = topicInfo.topics.find(top => top.name == topic)?.type
+        if (!type) {
+          return req.reject()
+        }
         const conn = req.accept(null, req.origin)
-        const sub = nh.subscribe(
-          '/map',
-          'nav_msgs/OccupancyGrid',
-          (msg: OccupancyGrid) => {
-            conn.sendBytes(new Buffer(JSON.stringify(msg)))
-          },
-        )
+        const sub = nh.subscribe(topic, type, msg => {
+          conn.sendBytes(new Buffer(JSON.stringify(msg)))
+        })
 
         conn.addListener('close', () => {
           sub.shutdown()
         })
       } else {
-        req.reject()
+        return req.reject()
       }
     })
   },

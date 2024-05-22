@@ -27,6 +27,7 @@
     "@rollup/plugin-json": "^6.1.0",
     "@types/websocket": "^1.0.10",
     "core-js": "^3.37.1",
+    "qrcode": "^1.4",
     "rosnodejs": "^3.1.0",
     "rosnodejs2": "npm:rosnodejs@^2.2.0",
     "websocket": "^1.0.35"

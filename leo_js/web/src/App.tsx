@@ -1,6 +1,5 @@
 import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
 import './App.css'
-import { fetchMap } from './api'
 import { createWebSocket } from './ws'
 import { OccupancyGrid } from './api/msgs'
 
@@ -38,10 +37,10 @@ const renderMap = (map: OccupancyGrid, canvas: HTMLCanvasElement) => {
 
 const App = () => {
   const [canvas, setCanvas] = createSignal(undefined as HTMLCanvasElement | undefined)
-  const [cache, setCache] = createSignal([] as OccupancyGrid[])
+  const [mapCache, setMapCache] = createSignal([] as OccupancyGrid[])
 
   createEffect(() => {
-    const cach = cache()
+    const cach = mapCache()
     const canva = canvas()
     if(!canva) {
       return
@@ -52,17 +51,22 @@ const App = () => {
     }
   })
 
-  const mapSocket = createWebSocket('/ws/map', map => {
+  const mapSocket = createWebSocket('/ws/ros/topic/map', map => {
     const canva = canvas()
     if(!canva) {
-      setCache(prev => [...prev, map])
+      setMapCache(prev => [...prev, map])
       return
     }
     renderMap(map, canva)
   })
+
+  const tfSocket = createWebSocket('/ws/ros/topic/tf', tf => {
+    //console.log(tf.transforms[0].header)
+  })
   
   onCleanup(() => {
     mapSocket.close()
+    tfSocket.close()
   })
 
   return (
