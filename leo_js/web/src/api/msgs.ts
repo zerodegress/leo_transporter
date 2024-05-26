@@ -48,6 +48,7 @@ export type MapMetaData = {
 export type Header = {
   seq: number
   stamp: Time
+  frame_id: string
 }
 
 export type Time = {

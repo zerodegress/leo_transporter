@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      gl-matrix:
+        specifier: ^3.4.3
+        version: 3.4.3
+      graph-data-structure:
+        specifier: ^3.5.0
+        version: 3.5.0
       solid-js:
         specifier: ^1.8.15
         version: 1.8.17
@@ -21,6 +27,10 @@ importers:
       vitest:
         specifier: ^1.6.0
         version: 1.6.0
+
+  ../..: {}
+
+  ../server: {}
 
 packages:
 
@@ -539,9 +549,15 @@ packages:
     resolution: {integrity: sha512-VaUJspBffn/LMCJVoMvSAdmscJyS1auj5Zulnn5UoYcY531UWmdwhRWkcGKnGU93m5HSXP9LP2usOryrBtQowA==}
     engines: {node: '>=16'}
 
+  gl-matrix@3.4.3:
+    resolution: {integrity: sha512-wcCp8vu8FT22BnvKVPjXa/ICBWRq/zjFfdofZy1WSpQZpphblv12/bOQLBC1rMM7SGOFS9ltVmKOHil5+Ml7gA==}
+
   globals@11.12.0:
     resolution: {integrity: sha512-WOBp/EEGUiIsJSp7wcv/y6MO+lV9UoncWqxuFfm8eBwzWNgyfBd6Gz+IeKQ9jCmyhoH99g15M3T+QaVHFjizVA==}
     engines: {node: '>=4'}
+
+  graph-data-structure@3.5.0:
+    resolution: {integrity: sha512-AAgjRtBZC1acIExgK2otv2LDdcYeZdQFKiEStXRDTyaVs6sUUaGUif05pCczTqAU4ny82NQtM1p5PK7AQEYgRA==}
 
   has-flag@3.0.0:
     resolution: {integrity: sha512-sKJf1+ceQBr4SMkvQnBDNDtf4TXpVhVGateu0t918bl30FnbE2m4vNLX+VWe/dpjlb+HugGYzW7uQXH98HPEYw==}
@@ -1327,7 +1343,11 @@ snapshots:
 
   get-stream@8.0.1: {}
 
+  gl-matrix@3.4.3: {}
+
   globals@11.12.0: {}
+
+  graph-data-structure@3.5.0: {}
 
   has-flag@3.0.0: {}
 

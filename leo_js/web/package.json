@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "gl-matrix": "^3.4.3",
+    "graph-data-structure": "^3.5.0",
     "solid-js": "^1.8.15"
   },
   "devDependencies": {
