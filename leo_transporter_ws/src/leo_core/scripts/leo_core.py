@@ -1,17 +1,40 @@
 #!/usr/bin/env python3
 
 import rospy
-import geometry_msgs.msg
-from tf.transformations import quaternion_from_euler
+import actionlib
 
+# dobot相关
 from dobot_msgs.srv import SetPTPJumpParams, SetPTPJumpParamsRequest, SetPTPCmd, SetPTPCmdRequest, SetHOMECmd, SetHOMECmdRequest, SetEndEffectorSuctionCup, SetEndEffectorSuctionCupRequest, GetPose
-from move_grab.msg import TargetAprilTag
+# driver相关
+from move_base_msgs.msg import *
+
+# apriltag相关
+from apriltag_msgs.msg import TargetAprilTag
+
+import os
+import sys
+path = os.path.abspath("./src/leo_core/scripts/")
+sys.path.insert(0,path)
+try:
+    from tf.transformations import quaternion_from_euler
+except:
+    print("无法正确导入quaternion_from_euler")
+    exit()
+else:
+    print("正确导入quaternion_from_euler")
 
 class LEOCore:
     # 参数设置区
     dobot_error = 0.1 # 机械臂误差
     apriltag_rate = 1000 # AprilTag坐标系转换比例( AprilTag：单位m，机械臂：单位mm)
-    grab_height = 10 # 机械臂抓取高度
+    grab_height = -25 # 机械臂抓取高度
+
+    def set_log_level(self, log_level:str):
+        if log_level in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]:
+            rospy.loginfo("日志级别设置为{}".format(log_level))
+            rospy.set_param("log_level", log_level)
+        else:
+            rospy.logwarn("日志级别设置设置失败，传入参数log_level:{}".format(log_level))
 
     def _dobot_set_ptp_jump_params(self, jump_height:float, z_limit:float):
         request = SetPTPJumpParamsRequest()
@@ -68,7 +91,7 @@ class LEOCore:
         response = self.client_dobot_sethome.call(request)
 
         rospy.logdebug("机械臂复位相应：结果：{}；队列：{}".format(response.result,response.queuedCmdIndex))
-
+        rospy.sleep(25) # 等待机械臂复位完成
     def _dobot_set_SuctionCup(self,enable_ctrl:bool, suck:bool):
         request = SetEndEffectorSuctionCupRequest()
         request.enableCtrl = enable_ctrl
@@ -97,12 +120,12 @@ class LEOCore:
             rospy.sleep(0.1)
 
     # 判断小车位置是否到达目标位置 True->到达 False->未到达
-    def _driver_get_status(self):
+    def _driver_get_status_param(self):
         driver_is_arrive = rospy.get_param("driver_is_arrive")
         rospy.logdebug("小车位置是否到达：{}".format(driver_is_arrive))
         return driver_is_arrive
     
-    def _driver_set_status(self, status):
+    def _driver_set_status_param(self, status):
         if status:
             rospy.set_param("driver_is_arrive",True)
             rospy.logdebug("参数服务器driver_is_arrive设置为True")
@@ -113,7 +136,7 @@ class LEOCore:
     # 根据ROS参数服务器判断小车位置是否到达目标位置
     def _driver_position_wait_param_status(self):
         while not rospy.is_shutdown():
-            if self._driver_get_status():
+            if self._driver_get_status_param():
                 break
             rospy.sleep(0.1)
             
@@ -123,32 +146,17 @@ class LEOCore:
     def _driver_position_wait(self, x:float, y:float, z:float = 0.0, angle:float = 0.0):
         pass
 
+    # 获取发送给move_base执行的目标点的状态信息
+    # 导航结果 2->取消 3->成功 4->失败
+    def _driver_get_status(self):
+        pass
+        # msg = rospy.wait_for_message("/move_base/result",)
+        # driver_status = msg.status_list.status
+
     # 设置小车目标位置
     # 单位：x、y、z:米(m) angle:度(°)
     def _driver_set_position(self, x:float, y:float, z:float = 0.0, angle:float = 0.0):
-
-        quat = quaternion_from_euler(0, 0, angle / 57.3)
-
-        driver_pose_msg = geometry_msgs.msg.PoseStamped()
-        # Header
-        driver_pose_msg.header.stamp = rospy.Time.now()
-        driver_pose_msg.header.frame_id = "map"
-        # Pose-Position位置
-        driver_pose_msg.pose.position.x = x
-        driver_pose_msg.pose.position.y = y
-        driver_pose_msg.pose.position.z = z
-        # Pose-Orientation方向
-        driver_pose_msg.pose.orientation.x = quat[0]
-        driver_pose_msg.pose.orientation.y = quat[1]
-        driver_pose_msg.pose.orientation.z = quat[2]
-        driver_pose_msg.pose.orientation.w = quat[3]
-
-        # 发布消息
-        self.driver_pose_pub.publish(driver_pose_msg)
-        rospy.sleep(0.1)
-        self.driver_pose_pub.publish(driver_pose_msg)
         rospy.loginfo("小车目标位置设置：({},{},{})，朝向：{}".format(x,y,z,angle))
-        #self._driver_position_wait()
 
     def _april_tag_get_position(self, tag_id:int):
         x, y, z = 0, 0, 0
@@ -172,50 +180,28 @@ class LEOCore:
     def __init__(self):
         rospy.init_node("LEOCore", anonymous=True)
 
-        # 设置相关发布者
-        self.driver_pose_pub = rospy.Publisher("/move_base_simple/goal", geometry_msgs.msg.PoseStamped, queue_size=10)
-
         # 设置相关客户端
         self.client_dobot_ptp_jump_params = rospy.ServiceProxy("/DobotServer/SetPTPJumpParams", SetPTPJumpParams)
         self.client_dobot_ptp = rospy.ServiceProxy("/DobotServer/SetPTPCmd", SetPTPCmd)
         self.client_dobot_sethome = rospy.ServiceProxy("/DobotServer/SetHOMECmd", SetHOMECmd)
         self.client_dobot_SuctionCup = rospy.ServiceProxy("/DobotServer/SetEndEffectorSuctionCup",SetEndEffectorSuctionCup)
         self.client_dobot_get_pose = rospy.ServiceProxy("/DobotServer/GetPose", GetPose)
-
+        #self.client_driver_set_position = actionlib.SimpleActionClient("/move_base",MoveBaseAction)
+        
         # 确保服务端正确启动
         self.client_dobot_ptp_jump_params.wait_for_service()
         self.client_dobot_ptp.wait_for_service() 
         self.client_dobot_sethome.wait_for_service()
         self.client_dobot_SuctionCup.wait_for_service
         self.client_dobot_get_pose.wait_for_service()
+        #self.client_driver_set_position.wait_for_server()
 
         # 初始化
         self._dobot_set_ptp_jump_params(20.0,200.0)
         self._dobot_set_home() # 开始复位
-        rospy.sleep(25) # 等待机械臂复位完成
-        self._driver_set_status(False) # 默认设置状态Flase
+        self._driver_set_status_param(False) # 默认设置状态Flase
         self._dobot_set_position(0,0,200,0,0) # 机械臂调制正前方
         rospy.loginfo("LEOCore初始化成功！")
 
-
-if __name__ == "__main__":
-    leo = LEOCore()
-          
-    while not rospy.is_shutdown():
-        leo._driver_position_wait() # 等待达到目标位置
-        main_msg = rospy.wait_for_message("target_to_dobot_point", TargetAprilTag)
-        if main_msg.id != 0: 
-
-            leo._dobot_track_april_tag(1)
-            leo._dobot_set_position(7,0,0,-20,0)
-
-            # leo._dobot_set_position(0,0,200,-10,0) # 机械臂调制正前方准备吸取
-            leo._dobot_set_SuctionCup(1,1)
-            leo._dobot_set_position(1,0,200,100,0) # 抬起机械臂
-            leo._dobot_set_position(1,200,0,100,0) # 转动机械臂到右侧
-            leo._dobot_set_position(0,300,0,0,0) # 转动机械臂到右侧伸出机械臂
-            leo._dobot_set_SuctionCup(0,1)
-            leo._dobot_set_position(0,0,200,10,0) # 机械臂调制正前方
-            leo._driver_set_status(False) #恢复成flase
-        else:
-            leo._driver_set_status(False) #恢复成flase
+# 所有调试放在leo_core_debug.py中
+leo = LEOCore()
