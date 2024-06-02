@@ -1,6 +1,7 @@
 import Rosnodejs from 'rosnodejs'
 import http from 'http'
 import fs from 'fs'
+import path from 'path'
 import {
   OccupancyGrid,
   Point,
@@ -144,7 +145,7 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
             res.writeHead(302, { Location: '/index.html' })
             return res.end()
           default: {
-            const pat = url.pathname.replace(/^\//, './')
+            const pat = path.join(__dirname, url.pathname.replace(/^\//, './'))
             if (fs.existsSync(pat)) {
               if (pat.endsWith('.js')) {
                 res.writeHead(200, { 'Content-Type': 'text/javascript' })
