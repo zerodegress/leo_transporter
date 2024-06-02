@@ -244,21 +244,11 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
           return req.reject()
         }
         const conn = req.accept(null, req.origin)
-        const cache: OccupancyGrid[] = []
-        const timerLoop = setInterval(() => {
-          while (true) {
-            const c = cache.pop()
-            if (!c) {
-              break
-            }
-            conn.sendBytes(new Buffer(JSON.stringify(c)))
-          }
-        }, 1000)
         const sub = nh.subscribe(
           topic,
           type,
           msg => {
-            cache.push(msg as OccupancyGrid)
+            conn.sendBytes(new Buffer(JSON.stringify(msg)))
           },
           {
             queueSize: 10,
@@ -268,7 +258,6 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
 
         conn.addListener('close', () => {
           sub.shutdown()
-          clearInterval(timerLoop)
         })
       } else if (req.httpRequest.url == '/ws/frames') {
         const conn = req.accept(null, req.origin)
