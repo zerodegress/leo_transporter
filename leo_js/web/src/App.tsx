@@ -108,6 +108,7 @@ const App = () => {
     new Promise<HTMLCanvasElement>(() => {}),
   )
   const [map, setMap] = createSignal(undefined as OccupancyGrid | undefined)
+  const [timer, setTimer] = createSignal(0)
   const [frames, setFrames] = createSignal([] as [string, Transform][])
   const [canvasPosX, setCanvasPosX] = createSignal(0)
   const [canvasPosY, setCanvasPosY] = createSignal(0)
@@ -128,6 +129,12 @@ const App = () => {
     return grid
   })
 
+  const timerLoop = setInterval(() => {
+    if (timer() > 0) {
+      setTimer(prev => prev - 0.01)
+    }
+  }, 10)
+
   const mapSocket = createWebSocket('/ws/ros/topic/map', map => {
     setMap(map)
   })
@@ -137,12 +144,16 @@ const App = () => {
   })
 
   createEffect(async () => {
+    if (timer() > 0) {
+      return
+    }
+    setTimer(1)
     const m = map()
     const nframes = frames()
     const canva = await canvas()
     if (m) {
       renderMap(canva, m, {
-        scale: 1,
+        scale: 2,
         width: window.innerWidth / 2,
         height: window.innerHeight * 0.8,
         offset: {
@@ -157,7 +168,7 @@ const App = () => {
       .forEach(([n, f]) => {
         if (m) {
           renderMap(canva, m, {
-            scale: 1,
+            scale: 2,
             width: window.innerWidth / 2,
             height: window.innerHeight * 0.8,
             offset: {
@@ -168,7 +179,7 @@ const App = () => {
           })
           renderPoint(canva, m, f.translation, {
             style: 'green',
-            scale: 1,
+            scale: 2,
             offset: {
               x: canvasPosX(),
               y: canvasPosY(),
@@ -181,6 +192,7 @@ const App = () => {
   onCleanup(() => {
     mapSocket.close()
     framesSocket.close()
+    clearInterval(timerLoop)
   })
 
   return (

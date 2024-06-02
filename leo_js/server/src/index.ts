@@ -246,7 +246,11 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
         const conn = req.accept(null, req.origin)
         const cache: OccupancyGrid[] = []
         const timerLoop = setInterval(() => {
-          for (const c of cache) {
+          while (true) {
+            const c = cache.pop()
+            if (!c) {
+              break
+            }
             conn.sendBytes(new Buffer(JSON.stringify(c)))
           }
         }, 1000)
@@ -254,7 +258,6 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
           topic,
           type,
           msg => {
-            cache.pop()
             cache.push(msg as OccupancyGrid)
           },
           {
