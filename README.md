@@ -1,5 +1,12 @@
 # LEO Transporter
 
+## 脚本
+
+使用`./run_all.sh`可以一键运行所有基础程序。
+
+通过使用`./run_remote.sh`可以运行远程下位于`~/leo_transporter`下的任意程序，比如`leo_js/serve`。
+`./run_remote_rosrun.sh`和`./run_remote_roslaunch.sh`可以用于直接运行远程的rosrun和roslaunch，比如`./run_remote_roslaunch.sh dashgo_nav gmapping_imu.launch`
+
 ## leo_transporter_ws
 
 catkin工作空间，其下放置所有本项目的ROS包
