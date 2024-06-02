@@ -30,7 +30,7 @@
 ```
 
 
-#### /api/ros/publish/call
+#### /api/ros/call
 
 请求格式:
 ```json
