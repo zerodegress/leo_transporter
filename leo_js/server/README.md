@@ -54,3 +54,7 @@
 #### /ws/ros/topic/{topicName}
 
 接受数据类型与对应topic正在广播的消息类型相同
+
+#### /ws/frames
+
+接收数据类型为`[string, Transform][]`
