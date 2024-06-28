@@ -1,7 +1,0 @@
-[workspace]
-resolver = "2"
-members = ["leo_rust/*"]
-
-
-[profile.release]
-opt-level = "z"
