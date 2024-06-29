@@ -1,36 +1,31 @@
 import Rosnodejs from 'rosnodejs'
 import http from 'http'
-import fs from 'fs'
-import path from 'path'
-import {
-  OccupancyGrid,
-  Point,
-  TFMessage,
-  Transform,
-  TransformStamped,
-} from './msgs'
+import { msgs } from '@leojs/utils'
+
 import { server, server as WebSocketServer } from 'websocket'
 import 'core-js/features/url'
 import 'core-js/features/url-search-params'
 import NodeHandle from 'rosnodejs/dist/lib/NodeHandle'
 import { allNodes, lookupTransform } from './tf.ts'
 
+const webvfs = __WEBVFS__
+
 const createFrameServer = (
   nh: NodeHandle,
 ): {
   on(
     event: 'frames',
-    callback: (frame: (readonly [string, Transform])[]) => void,
+    callback: (frame: (readonly [string, msgs.Transform])[]) => void,
   ): number
   clear(id: number): void
 } => {
-  let msgs: TransformStamped[] = []
+  let msgs: msgs.TransformStamped[] = []
   const framesListeners: (
-    | ((frames: (readonly [string, Transform])[]) => void)
+    | ((frames: (readonly [string, msgs.Transform])[]) => void)
     | undefined
   )[] = []
 
-  const onMsgs = (msgs: TransformStamped[]) => {
+  const onMsgs = (msgs: msgs.TransformStamped[]) => {
     const frames = allNodes(msgs).filter(x => x != 'map')
     const frameAndTransforms = frames
       .map(frame => {
@@ -52,7 +47,7 @@ const createFrameServer = (
   nh.subscribe(
     '/tf',
     'tf2_msgs/TFMessage',
-    (msg: TFMessage) => {
+    (msg: msgs.TFMessage) => {
       const nMsgs = msg.transforms.map(t => ({
         ...t,
         header: {
@@ -79,7 +74,7 @@ const createFrameServer = (
           )
             ? pre
             : [...pre, cur]
-        }, [] as TransformStamped[])
+        }, [] as msgs.TransformStamped[])
     },
     {
       queueSize: 10,
@@ -88,7 +83,7 @@ const createFrameServer = (
   nh.subscribe(
     '/tf_static',
     'tf2_msgs/TFMessage',
-    (msg: TFMessage) => {
+    (msg: msgs.TFMessage) => {
       const nMsgs = msg.transforms.map(t => ({
         ...t,
         header: {
@@ -131,7 +126,6 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
     const nh = Rosnodejs.nh
     const frameServer = createFrameServer(nh)
 
-    const topicInfo = await nh.getTopicTypes()
     const webServer = http.createServer((req, res) => {
       if (req.method?.toUpperCase() == 'GET') {
         if (!req.url) {
@@ -145,17 +139,18 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
             res.writeHead(302, { Location: '/index.html' })
             return res.end()
           default: {
-            const pat = url.pathname.replace(/^\//, './')
-            if (fs.existsSync(pat)) {
-              if (pat.endsWith('.js')) {
+            if (url.pathname in webvfs) {
+              if (url.pathname.endsWith('.js')) {
                 res.writeHead(200, { 'Content-Type': 'text/javascript' })
-              } else if (pat.endsWith('.html')) {
+              } else if (url.pathname.endsWith('.html')) {
                 res.writeHead(200, { 'Content-Type': 'text/html' })
+              } else if (url.pathname.endsWith('.css')) {
+                res.writeHead(200, { 'Content-Type': 'text/css' })
               }
-              return res.end(fs.readFileSync(pat))
+              return res.end(webvfs[url.pathname])
             } else {
               res.writeHead(404)
-              return res.end(`Not Found ${pat}`)
+              return res.end(`Not Found ${url.pathname}`)
             }
           }
         }
@@ -235,15 +230,17 @@ Rosnodejs.initNode('leojs_server', { onTheFly: true, anonymous: true }).then(
         return req.reject()
       }
       if (req.httpRequest.url.startsWith('/ws/ros/topic/')) {
+        const url = new URL(req.httpRequest.url)
+        let searchParams = url.searchParams
+        if (!searchParams.has('type')) {
+          return req.reject()
+        }
+        const type = searchParams.get('type')!
         const matches = /^\/ws\/ros\/topic\/([^/]+)$/.exec(req.httpRequest.url)
         if (!matches) {
           return req.reject()
         }
         const topic = '/' + matches[1].trim().replace(/^\/+/, '')
-        const type = topicInfo.topics.find(top => top.name == topic)?.type
-        if (!type) {
-          return req.reject()
-        }
         const conn = req.accept(null, req.origin)
         const sub = nh.subscribe(
           topic,

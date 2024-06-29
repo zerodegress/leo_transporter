@@ -4,7 +4,7 @@
   "description": "",
   "private": "true",
   "scripts": {
-    "build": "pnpm run --filter @leojs/server build && pnpm run --filter @leojs/web build"
+    "build": "pnpm run --filter @leojs/web build && pnpm run --filter @leojs/server build"
   },
   "keywords": [],
   "author": "",

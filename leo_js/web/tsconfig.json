@@ -19,12 +19,18 @@
     "jsxImportSource": "solid-js",
     /* Linting */
     "strict": true,
+    "paths": {
+      "@leojs/utils": [
+        "../utils/src/index.ts"
+      ]
+    },
     //"noUnusedLocals": true,
     //"noUnusedParameters": true,
     //"noFallthroughCasesInSwitch": true
   },
   "include": [
-    "src"
+    "src",
+    "../utils/src"
   ],
   "references": [
     {

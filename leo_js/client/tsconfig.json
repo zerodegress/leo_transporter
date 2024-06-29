@@ -1,0 +1,23 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "lib": [
+            "ESNext",
+            "DOM"
+        ],
+        "moduleResolution": "Bundler",
+        "noEmit": true,
+        "strict": true,
+        "allowImportingTsExtensions": true,
+        "paths": {
+            "@leojs/utils": [
+                "../utils/src/index.ts"
+            ]
+        }
+    },
+    "include": [
+        "src",
+        "../utils/src"
+    ]
+}
