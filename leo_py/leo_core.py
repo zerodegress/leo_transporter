@@ -1,0 +1,201 @@
+import logging
+import time
+import asyncio
+
+from leobridge import LeoBridge
+
+LEO_ADDR = "192.168.31.200"
+logging.basicConfig(level=logging.DEBUG)
+
+class LEOCore:
+    """
+    LEO 机器人核心控制类
+    """
+
+    APRILTAG_RATE = 1000 # AprilTag坐标系转换比例( AprilTag：单位m，Dobot：单位mm)
+
+    dobot_error = 0.1 # 机械臂误差
+    grab_height = -25 # 机械臂抓取高度
+
+    def __init__(self) -> None:
+        self._bridge = LeoBridge(addr=LEO_ADDR, port=5679)
+
+        self._dobot_set_ptp_jump_params(20, 100)
+        self._dobot_set_home()
+
+    # 机械臂相关
+    def _dobot_set_ptp_jump_params(self,jump_height:float, z_limit:float) -> bool:
+        """
+        设置机械臂JUMP模式参数
+
+        :param jump_height: 抬升高度
+        :param z_limit: 最大抬升高度
+        :return: err_flag: 错误标志
+        """
+
+        _,err_flag = self._bridge.call("/DobotServer/SetPTPJumpParams", "dobot/SetPTPJumpParams", {
+            "jumpHeight": jump_height,
+            "zLimit": z_limit
+        })
+
+        if err_flag:
+            logging.error("设置 dobot JUMP 参数失败")
+            return True
+        else:
+            return False
+
+    def _dobot_set_position(self,ptpMode:int, x:float, y:float, z:float, r:float = 0.0) -> bool:
+        """
+        设置机械臂位置
+
+        :param ptpMode: 位置模式
+        :param x: x坐标
+        :param y: y坐标
+        :param z: z坐标
+        :param r: r坐标
+        :return: err_flag: 错误标志
+        """
+
+        now_x, now_y, now_z, now_r, now_angle, _ = self._dobot_get_position()
+
+        _,err_flag = self._bridge.call("/DobotServer/SetPTPCmd", "dobot/SetPTPCmd", {
+            "ptpMode": ptpMode,
+            "x": x,
+            "y": y,
+            "z": z,
+            "r": r
+        })
+
+        if err_flag:
+            logging.error("设置 dobot 位置失败")
+            return True
+        else:
+            logging.info("机械臂位置设置成功：ptpMode：{}，({},{},{},{})".format(ptpMode,x,y,z,r))
+            # 0-2：笛卡尔坐标
+            if ptpMode in [0,1,2]:
+                self._dobot_position_wait(True,x,y,z,r)
+            # 3-5：关节坐标
+            elif ptpMode in [3,4,5]:
+                self._dobot_position_wait(False,x,y,z,r)
+            # 6：关节坐标增量
+            elif ptpMode == 6:
+                x += now_angle[0]
+                y += now_angle[1]
+                z += now_angle[2]
+                r += now_angle[3]
+                self._dobot_position_wait(False,x,y,z,r)
+            # 7-9：笛卡尔坐标增量
+            elif ptpMode in [7,8,9]:
+                x += now_x
+                y += now_y
+                z += now_z
+                r += now_r
+                self._dobot_position_wait(True,x,y,z,r)
+            else:
+                logging.warning("ptpMode数值错误，传入数值：{}".format(ptpMode))
+                return True
+            
+            return False
+    
+    def _dobot_get_position(self) -> tuple:
+        """
+        获取机械臂位置
+
+        return: x,y,z,r: 位置坐标
+        return: jointAngle: 关节角度
+        return: err_flag: 错误标志
+        """
+
+        result,err_flag = self._bridge.call("/DobotServer/GetPose", "dobot/GetPose", {})
+        
+        if err_flag:
+            logging.error("获取 dobot 位置失败")
+            return 0,0,0,(0,0,0,0),True
+        
+        x = result.get("x")
+        y = result.get("y")
+        z = result.get("z")
+        r = result.get("r")
+        jointAngle = tuple(result.get("jointAngle"))
+        logging.info("机械臂坐标系:({}，{}，{},{})，机械臂关节轴{}".format(x,y,z,r,jointAngle))
+        return x,y,z,r,jointAngle,False
+
+    def _dobot_set_home(self):
+        """
+        安全复位
+        """
+        err_flag1 = self._dobot_set_position(0,200,0,100,0)
+        _, err_flag2 = self._bridge.call("/DobotServer/SetHOMECmd", "dobot/SetHOMECmd", {})
+        time.sleep(25)
+
+        if not err_flag1 and not err_flag2:
+            return False
+        else:
+            return True
+
+    def _dobot_position_wait(self, XYZmod:bool, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
+        """
+        :param XYZmod: True: 笛卡尔坐标系，False: 关节坐标系
+        :param expected_x: 期望x坐标
+        :param expected_y: 期望y坐标
+        :param expected_z: 期望z坐标
+        :param expected_r: 期望r坐标
+        """
+        while True:
+            now_x, now_y, now_z, now_r, now_angle, err_flag = self._dobot_get_position()
+            if not err_flag:
+                if XYZmod: # 笛卡尔坐标系
+                    if abs(now_x-expected_x) < self.dobot_error and abs(now_y-expected_y) < self.dobot_error and abs(now_z-expected_z) < self.dobot_error and abs(now_r-expected_r) < self.dobot_error:
+                        break
+                else: # 关节坐标系
+                    if abs(now_angle[0]-expected_x) < self.dobot_error and abs(now_angle[1]-expected_y) < self.dobot_error and abs(now_angle[2]-expected_z) < self.dobot_error and abs(now_angle[3]-expected_r) < self.dobot_error:
+                        break
+                time.sleep(0.5)
+            else:
+                break
+        return err_flag
+    
+    def _dobot_set_suction_cup(self,enable_ctrl:bool, suck:bool) -> bool:
+        """
+        吸盘控制
+
+        :param enable_ctrl: 是否启用控制
+        :param suck: ture: 吸附 false: 释放
+        """
+
+        _, err_flag = self._bridge.call("/DobotServer/SetEndEffectorSuctionCup", "dobot/SetEndEffectorSuctionCup", {
+            "enableCtrl": enable_ctrl,
+            "suck": suck
+        })
+
+        return err_flag
+
+    def _apriltag_get_position(self, tag_id:int):
+        x, y, z = 0, 0, 0
+        loop = asyncio.get_event_loop()
+        try:
+            result =loop.run_until_complete(self._bridge.wait_for_message("/target_to_dobot_point", "apriltag_ros/TargetAprilTag"))
+        finally:
+            loop.close()
+        
+        print(result)
+        # if result.id == tag_id:
+        #     x = result.pose.point.x * self.APRILTAG_RATE
+        #     y = result.pose.point.y * self.APRILTAG_RATE
+        #     z = result.pose.point.z * self.APRILTAG_RATE
+        # return x, y, z
+    
+if __name__ == "__main__":
+    loop = asyncio.get_event_loop()
+
+    try:
+        result =loop.run_until_complete(LeoBridge(addr=LEO_ADDR, port=5679).wait_for_message("target_to_dobot_point", "apriltag_ros/TargetAprilTag"))
+        print(result)
+    finally:
+        loop.close()
+
+    '''
+    leo = LEOCore()
+    leo._apriltag_get_position(1)
+    #leo._dobot_get_position()
+    '''
