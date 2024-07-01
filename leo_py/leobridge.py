@@ -55,26 +55,21 @@ class LeoBridge:
         
         return result,err_flag
 
-    # async def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
-    #         async def thisLoop():
-    #             try:
-    #                 async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
-    #                     while True:
-    #                         try:
-    #                             msg = await ws.recv()
-    #                             on_msg(json.loads(msg.decode(encoding='utf-8')))
-    #                         except Exception as e:
-    #                             print(e)
-    #                             break
-    #             except Exception as e:
-    #                 print(e)
-    #         loop = asyncio.get_event_loop()
-    #         task = loop.create_task(thisLoop())
-    #         async def end():
-    #             task.cancel()
-    #             await task
-    #             loop.stop()
-    #         return end
+    async def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
+            async def thisLoop():
+                try:
+                    async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
+                        while True:
+                            try:
+                                msg = await ws.recv()
+                                on_msg(json.loads(msg.decode(encoding='utf-8')))
+                            except Exception as e:
+                                print(e)
+                                break
+                except Exception as e:
+                    print(e)
+            task = asyncio.get_event_loop().create_task(thisLoop())
+            return task
         
     async def wait_for_message(self, topic: str, type: str) -> dict:
         async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
