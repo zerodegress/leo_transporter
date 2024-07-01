@@ -63,3 +63,8 @@ class LeoBridge:
                     on_msg(json.loads(msg.decode(encoding='utf-8')))
             task = asyncio.tasks.create_task(loop())
             return lambda: task.cancel()
+        
+    async def wait_for_message(self, topic: str, type: str) -> dict:
+        async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
+            msg = await ws.recv()
+            return msg.decode(encoding='utf-8')
