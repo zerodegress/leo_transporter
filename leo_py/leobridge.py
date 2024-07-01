@@ -3,6 +3,7 @@ from typing import Callable,Tuple
 import websockets
 import asyncio
 import json
+import re
 
 class LeoBridge:
     def __init__(self, addr: str = '127.0.0.1', port: int = 5679) -> None:
@@ -58,7 +59,7 @@ class LeoBridge:
     async def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
             async def thisLoop():
                 try:
-                    async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
+                    async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, re.sub(r'^/', '', topic), type)) as ws:
                         while True:
                             try:
                                 msg = await ws.recv()
@@ -72,6 +73,6 @@ class LeoBridge:
             return task
         
     async def wait_for_message(self, topic: str, type: str) -> dict:
-        async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
+        async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, re.sub(r'^/', '', topic), type)) as ws:
             msg = await ws.recv()
             return json.loads(msg.decode(encoding='utf-8'))
