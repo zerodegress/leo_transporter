@@ -13,5 +13,8 @@ tar -zxf ./leo_transporter_ws.tar.gz;
 cd ~/leo_transporter/leo_transporter_ws; 
 test -d build && rm -r build;
 test -d devel && rm -r devel; 
-source /opt/ros/kinetic/setup.sh; 
+source /opt/ros/kinetic/setup.bash;
+source ~/dashgo_ws/devel/setup.bash;
+source ~/moveit_ws/devel/setup.bash;
+source ~/apriltag_ws/devel_isolated/setup.bash;
 catkin_make"
