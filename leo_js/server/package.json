@@ -22,20 +22,24 @@
     "@rollup/plugin-swc": "^0.3.0",
     "@rollup/plugin-typescript": "^11.1.6",
     "@types/node": "^4.9.5",
+    "@types/node-fetch": "^2.6.11",
     "@types/websocket": "^1.0.10",
     "rollup": "^4.17.2",
     "tslib": "^2.6.2",
     "typescript": "^5.4.5"
   },
   "dependencies": {
+    "@commander-js/extra-typings": "^12.1.0",
     "@leojs/utils": "workspace:*",
     "core-js": "^3.37.1",
     "gl-matrix": "^3.4.3",
     "graph-data-structure": "^3.5.0",
+    "node-fetch": "^2.7.0",
     "qrcode": "^1.4",
     "rollup-plugin-polyfill-node": "^0.13.0",
     "rosnodejs": "^3.1.0",
     "rosnodejs2": "npm:rosnodejs@^2.2.0",
-    "websocket": "^1.0.35"
+    "websocket": "^1.0.35",
+    "whatwg-fetch": "^3.6.20"
   }
 }

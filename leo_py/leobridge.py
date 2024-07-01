@@ -10,18 +10,19 @@ class LeoBridge:
         self.__port = port
 
     def publish(self, topic: str, type: str, msg: dict) -> None:
-        requests.post('{}:{}/api/ros/publish'.format(self.__addr, self.__port), json={
+        requests.post('http://{}:{}/api/ros/publish'.format(self.__addr, self.__port), json={
             'path': topic,
             'type': type,
             'msg': msg,
         })
 
     def call(self, service: str, type: str, params: dict) -> any:
-        requests.post('{}:{}/api/ros/publish'.format(self.__addr, self.__port), json={
+        res = requests.post('http://{}:{}/api/ros/call'.format(self.__addr, self.__port), json={
             'path': service,
             'type': type,
             'params': params
         })
+        return res.json()
 
     async def subscribe(self, topic: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
         async with websockets.connect('ws://{}:{}/ws/ros/topic/{}'.format(self.__addr, self.__port, topic)) as ws:

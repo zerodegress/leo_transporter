@@ -24,9 +24,9 @@ const vfs = await (async () => {
     /** @type {Record<string, string>} */
     const assets = {}
     for (const file of await fs.readdir(path.join(baseDir, 'assets'))) {
-      assets[`/assets/${file}`] = await fs.readFile(
-        path.join(baseDir, 'assets', file),
-      )
+      assets[`/assets/${file}`] = (
+        await fs.readFile(path.join(baseDir, 'assets', file))
+      ).toString()
     }
     return assets
   })()
@@ -46,16 +46,15 @@ export default {
   },
   plugins: [
     json(),
-    alias({
-      entries: [{ find: 'rosnodejs', replacement: 'rosnodejs2' }],
-    }),
     commonjs(),
     nodeResolve(),
     replace({
       __WEBVFS__: JSON.stringify(vfs),
       preventAssignment: true,
     }),
-    polyfillNode(),
+    alias({
+      entries: [{ find: 'rosnodejs', replacement: 'rosnodejs2' }],
+    }),
     swc({
       swc: {
         jsc: {
