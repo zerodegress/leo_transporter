@@ -9,7 +9,7 @@ class LeoBridge:
         self.__addr = addr
         self.__port = port
 
-    def publish(self, topic: str, type: str, msg: dict) -> None:
+    def publish(self, topic: str, type: str, msg: dict) -> dict:
         res = requests.post('http://{}:{}/api/ros/publish'.format(self.__addr, self.__port), json={
             'path': topic,
             'type': type,
@@ -17,7 +17,7 @@ class LeoBridge:
         })
         return res.json()
 
-    def call(self, service: str, type: str, params: dict) -> any:
+    def call(self, service: str, type: str, params: dict) -> dict:
         res = requests.post('http://{}:{}/api/ros/call'.format(self.__addr, self.__port), json={
             'path': service,
             'type': type,
