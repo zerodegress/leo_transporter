@@ -24,8 +24,8 @@ class LeoBridge:
         })
         return res.json()
 
-    async def subscribe(self, topic: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
-        async with websockets.connect('ws://{}:{}/ws/ros/topic/{}'.format(self.__addr, self.__port, topic)) as ws:
+    async def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
+        async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, topic, type)) as ws:
             async def loop():
                 while True:
                     msg = await ws.recv()
