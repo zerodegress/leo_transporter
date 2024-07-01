@@ -10,11 +10,12 @@ class LeoBridge:
         self.__port = port
 
     def publish(self, topic: str, type: str, msg: dict) -> None:
-        requests.post('http://{}:{}/api/ros/publish'.format(self.__addr, self.__port), json={
+        res = requests.post('http://{}:{}/api/ros/publish'.format(self.__addr, self.__port), json={
             'path': topic,
             'type': type,
             'msg': msg,
         })
+        return res.json()
 
     def call(self, service: str, type: str, params: dict) -> any:
         res = requests.post('http://{}:{}/api/ros/call'.format(self.__addr, self.__port), json={
