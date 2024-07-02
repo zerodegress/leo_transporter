@@ -1,6 +1,7 @@
 import logging
 import time
 import asyncio
+from typing import Tuple
 
 from leobridge import LeoBridge
 
@@ -170,32 +171,55 @@ class LEOCore:
 
         return err_flag
 
-    def _apriltag_get_position(self, tag_id:int):
-        x, y, z = 0, 0, 0
+    def _apriltag_get_position(self, tag_id:int) -> Tuple[float,float,bool]:
+        """
+        获取 AprilTag 位置
+
+        :param tag_id: AprilTag ID
+        :return: x,y: x,y 位置坐标， z 坐标无法通过该方法获取
+        :return: err_flag: 错误标志
+        """
+  
         loop = asyncio.get_event_loop()
         try:
-            result =loop.run_until_complete(self._bridge.wait_for_message("/target_to_dobot_point", "apriltag_ros/TargetAprilTag"))
+            result =loop.run_until_complete(self._bridge.wait_for_message("target_to_dobot_point", "apriltag_ros/TargetAprilTag"))
         finally:
             loop.close()
         
-        print(result)
-        # if result.id == tag_id:
-        #     x = result.pose.point.x * self.APRILTAG_RATE
-        #     y = result.pose.point.y * self.APRILTAG_RATE
-        #     z = result.pose.point.z * self.APRILTAG_RATE
-        # return x, y, z
+        #print(result)
+
+        if result["id"] == tag_id:
+            x = result["pose"]["point"]["x"] * self.APRILTAG_RATE
+            y = result["pose"]["point"]["y"] * self.APRILTAG_RATE
+            # z = result["pose"]["point"]["z"] * self.APRILTAG_RATE
+            logging.info("AprilTag坐标系:({},{})".format(x,y))
+            return x, y, False
+        else:
+            logging.warning("未找到AprilTag ID：{}".format(tag_id,))
+            return 0, 0, True
     
+    def _dobot_track_apriltag(self, tag_id:int) -> bool:
+        """
+        根据 AprilTag ID 追踪目标
+
+        :param tag_id: AprilTag ID
+        :return: err_flag: 错误标志
+        """
+
+        x, y, err_flag = self._apriltag_get_position(tag_id)
+        z = self.grab_height
+        if err_flag:
+            logging.warning("未检测到AprilTag{}目标".format(tag_id))
+
+            return True
+        else:
+
+            logging.info("AprilTag{}目标位置：({},{},{})".format(tag_id,x,y,z))
+            self._dobot_set_position(2,x,y,z,0)
+
+            return False
+
 if __name__ == "__main__":
-    loop = asyncio.get_event_loop()
-
-    try:
-        result =loop.run_until_complete(LeoBridge(addr=LEO_ADDR, port=5679).wait_for_message("target_to_dobot_point", "apriltag_ros/TargetAprilTag"))
-        print(result)
-    finally:
-        loop.close()
-
-    '''
     leo = LEOCore()
-    leo._apriltag_get_position(1)
-    #leo._dobot_get_position()
-    '''
+    leo._apriltag_get_position(2)
+    leo._dobot_get_position()
