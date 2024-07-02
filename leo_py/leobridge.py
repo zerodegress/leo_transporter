@@ -109,3 +109,6 @@ class LeoBridge:
         if len(find_list) > 0:
             return find_list[0][1]
         return None
+    
+    def lookup_transform_from_map_sync(self, target: str) -> dict | None:
+        return asyncio.get_running_loop().run_until_complete(self.lookup_transform_from_map(target))
