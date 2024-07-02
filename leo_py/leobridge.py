@@ -4,6 +4,7 @@ import websockets
 import asyncio
 import json
 import re
+from typing import Union
 
 class LeoBridge:
     def __init__(self, addr: str = '127.0.0.1', port: int = 5679) -> None:
@@ -104,11 +105,11 @@ class LeoBridge:
     def wait_for_frames_message_sync(self) -> dict:
         return asyncio.get_running_loop().run_until_complete(self.wait_for_frames_message())
 
-    async def lookup_transform_from_map(self, target: str) -> dict | None:
+    async def lookup_transform_from_map(self, target: str) -> Union[dict, None]:
         find_list = list(filter(lambda x: x[0] == target, await self.wait_for_frames_message()))
         if len(find_list) > 0:
             return find_list[0][1]
         return None
     
-    def lookup_transform_from_map_sync(self, target: str) -> dict | None:
+    def lookup_transform_from_map_sync(self, target: str) -> Union[dict, None]:
         return asyncio.get_running_loop().run_until_complete(self.lookup_transform_from_map(target))
