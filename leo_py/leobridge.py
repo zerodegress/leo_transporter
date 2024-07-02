@@ -56,23 +56,56 @@ class LeoBridge:
         
         return result,err_flag
 
-    async def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> Callable[[], bool]:
-            async def thisLoop():
-                try:
-                    async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, re.sub(r'^/', '', topic), type)) as ws:
-                        while True:
-                            try:
-                                msg = await ws.recv()
-                                on_msg(json.loads(msg.decode(encoding='utf-8')))
-                            except Exception as e:
-                                print(e)
-                                break
-                except Exception as e:
-                    print(e)
-            task = asyncio.get_event_loop().create_task(thisLoop())
-            return task
+    async def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> asyncio.Task:
+        async def thisLoop():
+            try:
+                async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, re.sub(r'^/', '', topic), type)) as ws:
+                    while True:
+                        try:
+                            msg = await ws.recv()
+                            on_msg(json.loads(msg.decode(encoding='utf-8')))
+                        except Exception as e:
+                            print(e)
+                            break
+            except Exception as e:
+                print(e)
+        task = asyncio.get_event_loop().create_task(thisLoop())
+        return task
         
     async def wait_for_message(self, topic: str, type: str) -> dict:
         async with websockets.connect('ws://{}:{}/ws/ros/topic/{}?type={}'.format(self.__addr, self.__port, re.sub(r'^/', '', topic), type)) as ws:
             msg = await ws.recv()
             return json.loads(msg.decode(encoding='utf-8'))
+        
+    def wait_for_message_sync(self, topic: str, type: str) -> dict:
+        return asyncio.get_running_loop().run_until_complete(self.wait_for_message(topic, type))
+        
+    async def subscribe_frames(self, on_frames: Callable[[dict], None]) -> asyncio.Task:
+        async def thisLoop():
+            try:
+                async with websockets.connect('ws://{}:{}/ws/frames'.format(self.__addr, self.__port)) as ws:
+                    while True:
+                        try:
+                            msg = await ws.recv()
+                            on_frames(json.loads(msg.decode(encoding='utf-8')))
+                        except Exception as e:
+                            print(e)
+                            break
+            except Exception as e:
+                print(e)
+        task = asyncio.get_event_loop().create_task(thisLoop())
+        return task
+    
+    async def wait_for_frames_message(self) -> dict:
+        async with websockets.connect('ws://{}:{}/ws/frames'.format(self.__addr, self.__port)) as ws:
+            msg = await ws.recv()
+            return json.loads(msg.decode(encoding='utf-8'))
+        
+    def wait_for_frames_message_sync(self) -> dict:
+        return asyncio.get_running_loop().run_until_complete(self.wait_for_frames_message())
+
+    async def lookup_transform_from_map(self, target: str) -> dict | None:
+        find_list = list(filter(lambda x: x[0] == target, await self.wait_for_frames_message()))
+        if len(find_list) > 0:
+            return find_list[0][1]
+        return None
