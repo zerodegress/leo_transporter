@@ -1,0 +1,18 @@
+[package]
+name = "leorust_server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+actix-web = "4.8.0"
+anyhow = "1.0.86"
+clap = { version = "4.5.8", features = ["derive"] }
+rosrust = "0.9.11"
+rosrust_msg = "0.1.7"
+serde = { version = "1.0.203", features = ["derive"] }
+serde_json = "1.0.120"
+thiserror = "1.0.61"
+tokio = { version = "1.38.0", features = ["full"] }
+
+[build-dependencies]
+zip = "2.1.3"
