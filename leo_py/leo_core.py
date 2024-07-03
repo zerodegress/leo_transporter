@@ -227,11 +227,15 @@ class LEOCore:
         """
         安全复位
         """
+
         err_flag1 = self._dobot_set_position(0,200,0,100,0)
         _, err_flag2 = self._bridge.call("/DobotServer/SetHOMECmd", "dobot/SetHOMECmd", {})
+        
         time.sleep(25)
 
-        if not err_flag1 and not err_flag2:
+        err_flag3 = self._dobot_set_position(0,0,200,-35,0)
+        
+        if not err_flag1 and not err_flag2 and not err_flag3:
             return False
         else:
             return True
@@ -312,7 +316,7 @@ class LEOCore:
             return True
         else:
             logging.info("AprilTag{}目标位置：({},{},{})".format(tag_id,x,y,z))
-            
+
             self._dobot_set_position(2,x,y,z,0)
 
             return False
