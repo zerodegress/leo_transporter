@@ -1,5 +1,8 @@
 import { msgs } from '@leojs/utils'
-import { connection, client as WebsocketClient } from 'websocket'
+import {
+  connection as WebSocketConnection,
+  client as WebsocketClient,
+} from 'websocket'
 
 export type LeoResponse<Res> =
   | {
@@ -11,8 +14,18 @@ export type LeoResponse<Res> =
       msg: string
     }
 
-export const createLeo = (addr: string, port: number) => {
-  const urlBase = `http://${addr}:${port}`
+export const createLeo = (
+  server:
+    | {
+        type: 'remote'
+        addr: string
+        port: number
+      }
+    | {
+        type: 'web'
+      },
+) => {
+  const urlBase = `${server.type === 'remote' ? `http://${server.addr}:${server.port}` : ''}`
   return {
     ros: {
       publish: async (
@@ -54,7 +67,7 @@ export const createLeo = (addr: string, port: number) => {
       ) => {
         const client = new WebsocketClient()
         let shutdownFlag = false
-        let thatConn: connection | undefined = undefined
+        let thatConn: WebSocketConnection | undefined = undefined
 
         client.on('connect', conn => {
           if (shutdownFlag) {
@@ -97,7 +110,7 @@ export const createLeo = (addr: string, port: number) => {
     ) => {
       const client = new WebsocketClient()
       let shutdownFlag = false
-      let thatConn: connection | undefined = undefined
+      let thatConn: WebSocketConnection | undefined = undefined
 
       client.on('connect', conn => {
         if (shutdownFlag) {

@@ -4,15 +4,19 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@leojs/client": "workspace:*",
+    "@leojs/utils": "workspace:*",
+    "@solid-primitives/event-listener": "^2.3.3",
+    "@solid-primitives/websocket": "^1.2.2",
     "gl-matrix": "^3.4.3",
     "graph-data-structure": "^3.5.0",
-    "solid-js": "^1.8.15",
-    "@leojs/utils": "workspace:*"
+    "less": "^4.2.0",
+    "solid-js": "^1.8.15"
   },
   "devDependencies": {
     "vite": "^5.2.0",

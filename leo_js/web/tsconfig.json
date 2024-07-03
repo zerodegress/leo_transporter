@@ -21,7 +21,10 @@
     "strict": true,
     "paths": {
       "@leojs/utils": [
-        "../utils/src/index.ts"
+        "../utils/src/index.ts",
+      ],
+      "@leojs/client": [
+        "../client/src/index.ts"
       ]
     },
     //"noUnusedLocals": true,
@@ -30,7 +33,8 @@
   },
   "include": [
     "src",
-    "../utils/src"
+    "../utils/src",
+    "../client/src"
   ],
   "references": [
     {
