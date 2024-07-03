@@ -1,10 +1,9 @@
 import requests
-from typing import Callable,Tuple
+from typing import Callable,Tuple,Optional
 import websockets
 import asyncio
 import json
 import re
-from typing import Union
 
 class LeoBridge:
     def __init__(self, addr: str = '127.0.0.1', port: int = 5679) -> None:
