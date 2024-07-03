@@ -79,7 +79,7 @@ class LeoBridge:
             return json.loads(msg.decode(encoding='utf-8'))
         
     def wait_for_message_sync(self, topic: str, type: str) -> dict:
-        return asyncio.get_running_loop().run_until_complete(self.wait_for_message(topic, type))
+        return asyncio.get_event_loop().run_until_complete(self.wait_for_message(topic, type))
         
     async def subscribe_frames(self, on_frames: Callable[[dict], None]) -> asyncio.Task:
         async def thisLoop():
@@ -103,7 +103,7 @@ class LeoBridge:
             return json.loads(msg.decode(encoding='utf-8'))
         
     def wait_for_frames_message_sync(self) -> dict:
-        return asyncio.get_running_loop().run_until_complete(self.wait_for_frames_message())
+        return asyncio.get_event_loop().run_until_complete(self.wait_for_frames_message())
 
     async def lookup_transform_from_map(self, target: str) -> Union[dict, None]:
         find_list = list(filter(lambda x: x[0] == target, await self.wait_for_frames_message()))
@@ -112,4 +112,4 @@ class LeoBridge:
         return None
     
     def lookup_transform_from_map_sync(self, target: str) -> Union[dict, None]:
-        return asyncio.get_running_loop().run_until_complete(self.lookup_transform_from_map(target))
+        return asyncio.get_event_loop().run_until_complete(self.lookup_transform_from_map(target))
