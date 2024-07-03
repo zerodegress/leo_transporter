@@ -2,6 +2,7 @@ import logging
 import time
 import asyncio
 from typing import Tuple
+import math
 
 from leobridge import LeoBridge
 
@@ -18,11 +19,112 @@ class LEOCore:
     dobot_error = 0.1 # 机械臂误差
     grab_height = -25 # 机械臂抓取高度
 
+    
     def __init__(self) -> None:
         self._bridge = LeoBridge(addr=LEO_ADDR, port=5679)
 
         self._dobot_set_ptp_jump_params(20, 100)
         self._dobot_set_home()
+
+        self.seq = 0
+
+    # 小车底盘相关
+    def _driver_set_position(self,x:float,y:float,theta:float) -> bool:
+        """
+        设置小车底盘相对于建图原点位置
+
+        :param x: x坐标 单位：m
+        :param y: y坐标 单位：m
+        :param theta: 旋转角度 单位：角度
+        :return: err_flag: 错误标志
+        """
+
+        self.seq += 1
+        data = {
+            "header": {
+                "seq":self.seq,
+                "stamp": {
+                    "secs": 0,
+                    "nsecs": 0,
+                },
+                "frame_id":"map",
+            },
+            "pose":{
+                "position": {
+                    "x": x,
+                    "y": y,
+                    "z": 0
+                },
+                "orientation": {
+                    "x": 0,
+                    "y": 0,
+                    "z": math.sin(math.radians(theta) / 2.0),
+                    "w": math.cos(math.radians(theta) / 2.0)
+                }
+            }
+        }
+        
+        _, _ = self._bridge.publish("/move_base_simple/goal", "geometry_msgs/PoseStamped", data)
+        
+        time.sleep(1)
+
+        _, err_flag = self._bridge.publish("/move_base_simple/goal", "geometry_msgs/PoseStamped", data)
+
+        if err_flag:
+            logging.error("设置小车底盘位置失败")
+            return True
+        else:
+            self._driver_position_wait()
+
+            return False
+
+    def _driver_get_status(self) -> bool:
+        """
+        获取小车底盘状态
+
+        :return: status: 小车底盘状态 True -> 已到达目的地 False -> 未到达目的地
+        """
+
+        result = self._bridge.wait_for_message_sync("/move_base/status", "actionlib_msgs/GoalStatusArray")
+        
+        logging.debug("小车底盘状态：{}".format(result))
+
+        if len(result.get("status_list")) == 2 and result.get("status_list")[1].get("status") == 3:
+            # status_list 是一个列表，如果有两个元素代表小车在运动中
+            status = True
+        elif len(result.get("status_list")) == 1 and result.get("status_list")[0].get("status") == 3:
+            status = True
+        else:
+            status = False
+        
+        logging.info("小车是否到达目的地：{}".format(status))
+
+        return status
+
+    def _driver_get_result(self) -> dict:
+        """
+        获取小车底盘运动结果
+
+        :return: result: 小车底盘运动结果（到达目的地才返回返回）
+        """
+
+        result = self._bridge.wait_for_message_sync("/move_base/result", "move_base_msgs/MoveBaseActionResult")
+
+        logging.debug("小车底盘运动结果：{}".format(result))
+
+        return result
+    
+    def _driver_position_wait(self) -> None:
+        """
+        等待小车底盘到达目的地
+        """
+
+        status = self._driver_get_result().get("status").get("status")
+        if status == 3:
+            logging.info("小车底盘到达目的地")
+        else:
+            logging.error("小车底盘未到达目的地，错误代码{}".format(status))
+        
 
     # 机械臂相关
     def _dobot_set_ptp_jump_params(self,jump_height:float, z_limit:float) -> bool:
@@ -74,24 +176,24 @@ class LEOCore:
             logging.info("机械臂位置设置成功：ptpMode：{}，({},{},{},{})".format(ptpMode,x,y,z,r))
             # 0-2：笛卡尔坐标
             if ptpMode in [0,1,2]:
-                self._dobot_position_wait(True,x,y,z,r)
+                _ = self._dobot_position_wait(True,x,y,z,r)
             # 3-5：关节坐标
             elif ptpMode in [3,4,5]:
-                self._dobot_position_wait(False,x,y,z,r)
+                _ = self._dobot_position_wait(False,x,y,z,r)
             # 6：关节坐标增量
             elif ptpMode == 6:
                 x += now_angle[0]
                 y += now_angle[1]
                 z += now_angle[2]
                 r += now_angle[3]
-                self._dobot_position_wait(False,x,y,z,r)
+                _ = self._dobot_position_wait(False,x,y,z,r)
             # 7-9：笛卡尔坐标增量
             elif ptpMode in [7,8,9]:
                 x += now_x
                 y += now_y
                 z += now_z
                 r += now_r
-                self._dobot_position_wait(True,x,y,z,r)
+                _ = self._dobot_position_wait(True,x,y,z,r)
             else:
                 logging.warning("ptpMode数值错误，传入数值：{}".format(ptpMode))
                 return True
@@ -134,13 +236,14 @@ class LEOCore:
         else:
             return True
 
-    def _dobot_position_wait(self, XYZmod:bool, expected_x:float, expected_y:float, expected_z:float, expected_r:float):
+    def _dobot_position_wait(self, XYZmod:bool, expected_x:float, expected_y:float, expected_z:float, expected_r:float) -> bool:
         """
         :param XYZmod: True: 笛卡尔坐标系，False: 关节坐标系
         :param expected_x: 期望x坐标
         :param expected_y: 期望y坐标
         :param expected_z: 期望z坐标
         :param expected_r: 期望r坐标
+        :return: err_flag: 错误标志
         """
         while True:
             now_x, now_y, now_z, now_r, now_angle, err_flag = self._dobot_get_position()
@@ -151,7 +254,7 @@ class LEOCore:
                 else: # 关节坐标系
                     if abs(now_angle[0]-expected_x) < self.dobot_error and abs(now_angle[1]-expected_y) < self.dobot_error and abs(now_angle[2]-expected_z) < self.dobot_error and abs(now_angle[3]-expected_r) < self.dobot_error:
                         break
-                time.sleep(0.5)
+                time.sleep(1)
             else:
                 break
         return err_flag
@@ -179,23 +282,18 @@ class LEOCore:
         :return: x,y: x,y 位置坐标， z 坐标无法通过该方法获取
         :return: err_flag: 错误标志
         """
-  
-        loop = asyncio.get_event_loop()
-        try:
-            result =loop.run_until_complete(self._bridge.wait_for_message("target_to_dobot_point", "apriltag_ros/TargetAprilTag"))
-        finally:
-            loop.close()
-        
-        #print(result)
+        result = self._bridge.wait_for_message_sync("target_to_dobot_point", "apriltag_ros/TargetAprilTag")
 
         if result["id"] == tag_id:
             x = result["pose"]["point"]["x"] * self.APRILTAG_RATE
             y = result["pose"]["point"]["y"] * self.APRILTAG_RATE
-            # z = result["pose"]["point"]["z"] * self.APRILTAG_RATE
+
             logging.info("AprilTag坐标系:({},{})".format(x,y))
+
             return x, y, False
         else:
             logging.warning("未找到AprilTag ID：{}".format(tag_id,))
+
             return 0, 0, True
     
     def _dobot_track_apriltag(self, tag_id:int) -> bool:
@@ -213,13 +311,8 @@ class LEOCore:
 
             return True
         else:
-
             logging.info("AprilTag{}目标位置：({},{},{})".format(tag_id,x,y,z))
+            
             self._dobot_set_position(2,x,y,z,0)
 
             return False
-
-if __name__ == "__main__":
-    leo = LEOCore()
-    leo._apriltag_get_position(2)
-    leo._dobot_get_position()
