@@ -1,7 +1,6 @@
 import logging
 import time
-import asyncio
-from typing import Tuple
+from typing import Tuple,Optional
 import math
 
 from leobridge import LeoBridge
@@ -220,7 +219,9 @@ class LEOCore:
         z = result.get("z")
         r = result.get("r")
         jointAngle = tuple(result.get("jointAngle"))
+
         logging.info("机械臂坐标系:({}，{}，{},{})，机械臂关节轴{}".format(x,y,z,r,jointAngle))
+        
         return x,y,z,r,jointAngle,False
 
     def _dobot_set_home(self):
@@ -234,7 +235,7 @@ class LEOCore:
         time.sleep(25)
 
         err_flag3 = self._dobot_set_position(0,0,200,-35,0)
-        
+
         if not err_flag1 and not err_flag2 and not err_flag3:
             return False
         else:
@@ -286,34 +287,46 @@ class LEOCore:
         :return: x,y: x,y 位置坐标， z 坐标无法通过该方法获取
         :return: err_flag: 错误标志
         """
-        result = self._bridge.wait_for_message_sync("target_to_dobot_point", "apriltag_ros/TargetAprilTag")
 
-        if result["id"] == tag_id:
-            x = result["pose"]["point"]["x"] * self.APRILTAG_RATE
-            y = result["pose"]["point"]["y"] * self.APRILTAG_RATE
+        MAX_TRY = 10
 
-            logging.info("AprilTag坐标系:({},{})".format(x,y))
+        count = 0
+        while True:
+            result = self._bridge.wait_for_message_sync("target_to_dobot_point", "apriltag_ros/TargetAprilTag")
+            if result["id"] == tag_id:
+                break
+            count += 1
+            if count >= MAX_TRY:
+                logging.warning("未找到AprilTag ID：{}".format(tag_id,))
+                return 0, 0, True
 
-            return x, y, False
-        else:
-            logging.warning("未找到AprilTag ID：{}".format(tag_id,))
+        x = result["pose"]["point"]["x"] * self.APRILTAG_RATE
+        y = result["pose"]["point"]["y"] * self.APRILTAG_RATE
 
-            return 0, 0, True
+        logging.info("AprilTag坐标系:({},{})".format(x,y))
+
+        return x, y, False
+
+           
     
-    def _dobot_track_apriltag(self, tag_id:int) -> bool:
+    def _dobot_track_apriltag(self, tag_id:int, z:Optional[float] = None) -> bool:
         """
         根据 AprilTag ID 追踪目标
 
         :param tag_id: AprilTag ID
+        :param z: 机械臂抓取高度（默认 self.grab_height）
         :return: err_flag: 错误标志
         """
 
         x, y, err_flag = self._apriltag_get_position(tag_id)
-        z = self.grab_height
+        if z is None:
+            z = self.grab_height
+
         if err_flag:
             logging.warning("未检测到AprilTag{}目标".format(tag_id))
 
             return True
+        
         else:
             logging.info("AprilTag{}目标位置：({},{},{})".format(tag_id,x,y,z))
 
