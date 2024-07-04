@@ -1,9 +1,11 @@
 use clap::Parser;
-use rosrust::Message;
+use include_dir::{include_dir, Dir};
 
 mod cli;
 mod msg;
 mod server;
+
+pub const ROS_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/ros");
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
