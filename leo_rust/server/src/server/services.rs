@@ -1,11 +1,15 @@
 use actix_web::{
     web::{self, ServiceConfig},
-    HttpResponse, Responder,
+    Error, HttpRequest, HttpResponse, Responder,
 };
-use rosrust::RawMessage;
+use actix_web_actors::ws;
+use rosrust::{RawMessage, RawMessageDescription};
 use serde::{Deserialize, Serialize};
 
-use crate::server::ServerDynamicMsgManager;
+use crate::{
+    actor::ws_ros_topic::WsRosTopicClientActor,
+    server::{ServerDynamicMsgManager, ServerWsRosTopicServerActorAddr},
+};
 
 #[derive(Serialize, Deserialize)]
 struct RosPublishInput {
@@ -25,43 +29,82 @@ enum RosPublishOutput {
 }
 
 #[actix_web::post("/api/ros/publish")]
-pub async fn ros_publish(
+async fn api_ros_publish(
     item: web::Json<RosPublishInput>,
     dmsgman: web::Data<ServerDynamicMsgManager>,
 ) -> impl Responder {
-    match rosrust::publish::<RawMessage>(&item.path, 100) {
-        Err(err) => HttpResponse::Ok().json(RosPublishOutput::Err {
+    fn error_response(err: impl std::error::Error) -> HttpResponse {
+        HttpResponse::Ok().json(RosPublishOutput::Err {
             msg: err.to_string(),
-        }),
-        Ok(publisher) => {
+        })
+    }
+    let dmsg = dmsgman.try_get(item.ty.as_str());
+    match dmsg {
+        Err(err) => error_response(err),
+        Ok(dmsg) => {
             match dmsgman
                 .as_ref()
                 .convert_json_into_message_value(&item.ty, item.msg.to_owned())
             {
-                Ok(msg_val) => match dmsgman.create_raw_msg(&item.ty, msg_val) {
-                    Ok(raw_msg) => match publisher.send(raw_msg) {
-                        Ok(()) => HttpResponse::Ok().json(RosPublishOutput::Ok {
-                            result: serde_json::Value::Null,
-                        }),
-                        Err(err) => HttpResponse::Ok().json(RosPublishOutput::Err {
-                            msg: err.to_string(),
-                        }),
-                    },
-                    Err(err) => HttpResponse::Ok().json(RosPublishOutput::Err {
-                        msg: err.to_string(),
-                    }),
-                },
-                Err(err) => HttpResponse::Ok().json(RosPublishOutput::Err {
-                    msg: err.to_string(),
-                }),
+                Err(err) => error_response(err),
+                Ok(msg_val) => {
+                    match rosrust::publish::<RawMessage>(
+                        &item.path,
+                        100,
+                        // RawMessageDescription {
+                        //     msg_definition: dmsg.msg().source().to_string(),
+                        //     md5sum: {
+                        //         let src = dmsg.msg().source();
+                        //         format!("{:x}", md5::compute(src))
+                        //     },
+                        //     msg_type: item.ty.to_owned(),
+                        // },
+                    ) {
+                        Err(err) => error_response(err),
+                        Ok(publisher) => match dmsgman.create_raw_msg(&item.ty, msg_val) {
+                            Err(err) => error_response(err),
+                            Ok(raw_msg) => match publisher.send(raw_msg) {
+                                Err(err) => error_response(err),
+                                Ok(()) => HttpResponse::Ok().json(RosPublishOutput::Ok {
+                                    result: serde_json::Value::Null,
+                                }),
+                            },
+                        },
+                    }
+                }
             }
-            // DynamicMsg::new(message_type, message_definition)
-            // publisher.send(DynamicMsg::new(message_type, message_definition))
-            // publisher.send(item.msg);
         }
     }
 }
 
+#[derive(Deserialize)]
+pub struct WsRosTopicQuery {
+    #[serde(rename = "type")]
+    ty: String,
+}
+
+#[actix_web::get("/ws/ros/topic/{topic}")]
+async fn ws_ros_topic(
+    query: web::Query<WsRosTopicQuery>,
+    req: HttpRequest,
+    stream: web::Payload,
+    topic: web::Path<String>,
+    server_actor: web::Data<ServerWsRosTopicServerActorAddr>,
+    dmsgman: web::Data<ServerDynamicMsgManager>,
+) -> Result<HttpResponse, Error> {
+    ws::start(
+        WsRosTopicClientActor::new(
+            topic.into_inner(),
+            query.ty.to_owned(),
+            server_actor.0.clone(),
+            dmsgman.as_ref(),
+        )
+        .map_err(actix_web::error::ErrorBadGateway)?,
+        &req,
+        stream,
+    )
+}
+
 pub fn config_services(cfg: &mut ServiceConfig) {
-    cfg.service(ros_publish);
+    cfg.service(api_ros_publish).service(ws_ros_topic);
 }

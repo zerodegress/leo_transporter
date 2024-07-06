@@ -1,6 +1,10 @@
 use std::{ops::Deref, path::PathBuf};
 
-use crate::{msg::DynamicMsgManager, ROS_DIR};
+use actix::{Actor, Addr};
+use actix_web::web;
+use log::info;
+
+use crate::{actor::ws_ros_topic::WsRosTopicServerActor, msg::DynamicMsgManager, ROS_DIR};
 
 mod services;
 
@@ -18,11 +22,20 @@ impl Deref for MsgPath {
     }
 }
 
-#[derive()]
 pub struct ServerDynamicMsgManager(pub DynamicMsgManager);
 
 impl Deref for ServerDynamicMsgManager {
     type Target = DynamicMsgManager;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+pub struct ServerWsRosTopicServerActorAddr(pub Addr<WsRosTopicServerActor>);
+
+impl Deref for ServerWsRosTopicServerActorAddr {
+    type Target = Addr<WsRosTopicServerActor>;
+
     fn deref(&self) -> &Self::Target {
         &self.0
     }
@@ -36,10 +49,13 @@ pub async fn run(options: impl Into<Options>) -> std::io::Result<()> {
         include_msgs(&mut dmsgman);
 
         actix_web::App::new()
-            .app_data(MsgPath(
+            .app_data(web::Data::new(MsgPath(
                 options.msg_path.to_owned().unwrap_or(PathBuf::from(".")),
-            ))
-            .app_data(ServerDynamicMsgManager(dmsgman))
+            )))
+            .app_data(web::Data::new(ServerDynamicMsgManager(dmsgman)))
+            .app_data(web::Data::new(ServerWsRosTopicServerActorAddr(
+                WsRosTopicServerActor::default().start(),
+            )))
             .configure(services::config_services)
     })
     .bind(("0.0.0.0", options.port.unwrap_or(5679)))?
@@ -57,9 +73,9 @@ fn include_msgs(dmsgman: &mut DynamicMsgManager) {
                     .expect("include_msgs failed")
                     .to_string_lossy()
                     .to_string();
-                if let Some(msg_dir) = package_dir.get_dir("msg") {
-                    for msg in msg_dir.entries() {
-                        if let Some(msg_file) = msg.as_file() {
+                for package_sub_dir in package_dir.dirs() {
+                    if package_sub_dir.path().file_name() == Some("msg".as_ref()) {
+                        for msg_file in package_sub_dir.files() {
                             let msg = msg_file
                                 .path()
                                 .file_name()
@@ -67,18 +83,17 @@ fn include_msgs(dmsgman: &mut DynamicMsgManager) {
                                 .to_string_lossy()
                                 .to_string();
                             let msg_path = format!("{}/{}", package, msg);
+                            info!("msg '{}' included", msg_path);
                             dmsgman
                                 .add(
-                                    msg_path,
+                                    msg_path.strip_suffix(".msg").expect("incorrect msg name"),
                                     msg_file.contents_utf8().expect("include_msgs failed"),
                                 )
                                 .expect("include_msgs failed");
                         }
                     }
-                }
-                if let Some(msg_dir) = package_dir.get_dir("srv") {
-                    for msg in msg_dir.entries() {
-                        if let Some(msg_file) = msg.as_file() {
+                    if package_sub_dir.path().file_name() == Some("srv".as_ref()) {
+                        for msg_file in package_sub_dir.files() {
                             let msg = msg_file
                                 .path()
                                 .file_name()
@@ -92,10 +107,25 @@ fn include_msgs(dmsgman: &mut DynamicMsgManager) {
                                 .split_once("---")
                                 .expect("include_msgs failed");
                             dmsgman
-                                .add(msg_path.to_owned() + "Req", req)
+                                .add(
+                                    msg_path
+                                        .to_owned()
+                                        .strip_suffix(".srv")
+                                        .expect("incorrect srv name")
+                                        .to_string()
+                                        + "Req",
+                                    req,
+                                )
                                 .expect("include_msgs failed");
                             dmsgman
-                                .add(msg_path + "Res", res)
+                                .add(
+                                    msg_path
+                                        .strip_suffix(".srv")
+                                        .expect("incorrect msg name")
+                                        .to_string()
+                                        + "Res",
+                                    res,
+                                )
                                 .expect("include_msgs failed");
                         }
                     }

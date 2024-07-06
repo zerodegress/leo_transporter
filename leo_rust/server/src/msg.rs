@@ -25,6 +25,16 @@ pub enum AddMsgError<'a> {
 }
 
 #[derive(Error, Debug)]
+pub enum GetMsgError<'a> {
+    #[error("missing msg: {msg}")]
+    MissingMsg { msg: String },
+    #[error("access msgs failed: {inner}")]
+    AccessMsgsFailed {
+        inner: PoisonError<RwLockReadGuard<'a, HashMap<String, DynamicMsg>>>,
+    },
+}
+
+#[derive(Error, Debug)]
 pub enum CreateRawMsgError<'a> {
     #[error("access msgs failed: {inner}")]
     AccessMsgsFailed {
@@ -76,6 +86,18 @@ impl DynamicMsgManager {
             .map_err(|err| AddMsgError::AccessMsgsFailed { inner: err })?
             .insert(ty, msg);
         Ok(())
+    }
+
+    pub fn try_get(&self, ty: impl AsRef<str>) -> Result<DynamicMsg, GetMsgError> {
+        let ty = ty.as_ref();
+        self.msgs
+            .read()
+            .map_err(|err| GetMsgError::AccessMsgsFailed { inner: err })?
+            .get(ty)
+            .ok_or_else(|| GetMsgError::MissingMsg {
+                msg: ty.to_string(),
+            })
+            .map(|x| x.to_owned())
     }
 
     pub fn create_raw_msg(
@@ -489,29 +511,62 @@ fn msg_field_case_prefix_string(msg_field_case: &ros_message::FieldCase) -> Stri
 
 #[derive(Debug, Error)]
 pub enum ConvertMessageIntoJsonError {
-    #[error("")]
-    SerdeJsonFailed {
+    #[error("serde json to value failed: {source}")]
+    SerdeJsonToValueFailed {
         #[from]
         source: serde_json::Error,
     },
+    #[error("incorrect serde json to value: expected 'rosrust::MsgValue' to 'serde_json::Value::Object', but found '{found}'")]
+    IncorrectSerdeJsonToValue { found: String },
 }
 
 pub fn convert_message_into_json(
     msg: rosrust::MsgValue,
 ) -> Result<serde_json::Value, ConvertMessageIntoJsonError> {
-    let val = serde_json::to_value(msg)?;
-    match val {
-        serde_json::Value::Object(obj) => {
-            todo!()
-        }
-        _ => {
-            todo!()
+    fn convert_message_json_into_simple_json(
+        msg_json: serde_json::Value,
+    ) -> Result<serde_json::Value, ConvertMessageIntoJsonError> {
+        match msg_json {
+            serde_json::Value::Object(obj) => {
+                let (_, v) = obj.into_iter().next().ok_or_else(|| {
+                    ConvertMessageIntoJsonError::IncorrectSerdeJsonToValue {
+                        found: "empty object".to_string(),
+                    }
+                })?;
+                Ok(match v {
+                    serde_json::Value::Null => serde_json::Value::Null,
+                    serde_json::Value::Number(num) => serde_json::Value::Number(num),
+                    serde_json::Value::Bool(b) => serde_json::Value::Bool(b),
+                    serde_json::Value::String(s) => serde_json::Value::String(s),
+                    serde_json::Value::Array(arr) => serde_json::Value::Array(
+                        (arr.into_iter()
+                            .map(convert_message_json_into_simple_json)
+                            .collect::<Result<Vec<_>, _>>())?,
+                    ),
+                    serde_json::Value::Object(obj) => {
+                        serde_json::Value::Object(serde_json::Map::from_iter(
+                            obj.into_iter()
+                                .map(|(k, v)| {
+                                    convert_message_json_into_simple_json(v).map(|v| (k, v))
+                                })
+                                .collect::<Result<Vec<_>, _>>()?,
+                        ))
+                    }
+                })
+            }
+            val => Err(ConvertMessageIntoJsonError::IncorrectSerdeJsonToValue {
+                found: json_value_type_str(&val).to_string(),
+            }),
         }
     }
+
+    convert_message_json_into_simple_json(serde_json::to_value(msg)?)
 }
 
 #[cfg(test)]
 mod test {
+    use crate::msg::convert_message_into_json;
+
     use super::DynamicMsgManager;
 
     #[test]
@@ -540,13 +595,18 @@ mod test {
 
     #[test]
     fn msg_to_json() {
-        let json = serde_json::to_value(rosrust::MsgValue::Message(
-            rosrust::MsgMessage::from_iter([(
+        assert_eq!(
+            serde_json::Value::Object(serde_json::Map::from_iter([(
                 "data".to_string(),
-                rosrust::MsgValue::String("az".to_string()),
-            )]),
-        ))
-        .unwrap();
-        panic!("{}", serde_json::to_string(&json).expect("cannot convert"));
+                serde_json::Value::String("az".to_string()),
+            )])),
+            convert_message_into_json(rosrust::MsgValue::Message(rosrust::MsgMessage::from_iter(
+                [(
+                    "data".to_string(),
+                    rosrust::MsgValue::String("az".to_string())
+                )]
+            )))
+            .expect("convert failed")
+        );
     }
 }
