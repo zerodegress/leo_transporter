@@ -1,11 +1,5 @@
-import { createSignal } from 'solid-js'
+import { createSignal, createMemo, createEffect, For } from 'solid-js'
 import styles from './index.module.less'
-import { For } from 'solid-js'
-import { createContext } from 'solid-js'
-import { useContext } from 'solid-js'
-import { createMemo } from 'solid-js'
-import { createLeo } from '@leojs/client'
-import { createEffect } from 'solid-js'
 
 export const ApiTester = (props: {
   path: string
@@ -32,7 +26,7 @@ export const ApiTester = (props: {
       <div>{props.path}</div>
       <div class={styles['api-tester-items']}>
         <For each={props.params}>
-          {({ name, type }, index) => (
+          {({ name, type }, _index) => (
             <div class={styles['api-tester-item']}>
               <div>{name}</div>
               <input

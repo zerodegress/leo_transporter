@@ -37,6 +37,11 @@ export type Pose = {
   orientation: Quaternion
 }
 
+export type PoseStamped = {
+  header: Header
+  pose: Pose
+}
+
 export type MapMetaData = {
   map_load_time: Time
   resolution: number
@@ -52,6 +57,11 @@ export type Header = {
 }
 
 export type Time = {
-  sec: number
-  nsec: number
+  secs: number
+  nsecs: number
+}
+
+export type GoalID = {
+  stamp: Time,
+  id: string,
 }

@@ -17,6 +17,7 @@
     "noEmit": true,
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
+    "allowJs": true,
     /* Linting */
     "strict": true,
     "paths": {
@@ -27,9 +28,9 @@
         "../client/src/index.ts"
       ]
     },
-    //"noUnusedLocals": true,
-    //"noUnusedParameters": true,
-    //"noFallthroughCasesInSwitch": true
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
   },
   "include": [
     "src",

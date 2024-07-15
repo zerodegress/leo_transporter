@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup } from 'solid-js'
 import styles from './index.module.less'
-import { createWS, makeWS } from '@solid-primitives/websocket'
+import { makeWS } from '@solid-primitives/websocket'
 
 export const WsTester = (props: {
   path: string

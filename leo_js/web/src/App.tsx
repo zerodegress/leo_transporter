@@ -1,20 +1,9 @@
-import './App.css'
-import { createLeo } from '@leojs/client'
-import { ApiTester } from './components'
 import { createSignal } from 'solid-js'
-import { createMemo } from 'solid-js'
-import { createEffect } from 'solid-js'
-import { WsTester } from './components/WsTester'
+import './App.less'
+import { ApiTester, LeoTester, WsTester } from './components'
 
 const App = () => {
-  const [apiTarget, setApiTarget] = createSignal<{
-    addr: string
-    port: number | undefined
-  }>({
-    addr: '',
-    port: undefined,
-  })
-
+  const [mode, setMode] = createSignal<'api' | 'leo'>('api')
   return (
     <div
       style={{
@@ -25,46 +14,70 @@ const App = () => {
         margin: 'auto',
       }}
     >
-      <ApiTester
-        path={'/api/ros/publish'}
-        params={[
-          {
-            name: 'path',
-            type: 'string',
-          },
-          {
-            name: 'type',
-            type: 'string',
-          },
-          {
-            name: 'msg',
-            type: 'object',
-          },
-        ]}
-      />
-      <ApiTester
-        path={'/api/ros/call'}
-        params={[
-          {
-            name: 'path',
-            type: 'string',
-          },
-          {
-            name: 'type',
-            type: 'string',
-          },
-          {
-            name: 'params',
-            type: 'object',
-          },
-        ]}
-      />
-      <WsTester
-        path="/ws/ros/topic"
-        additionalPath
-        searchParams={[{ name: 'type' }]}
-      />
-      <WsTester path="/ws/frames" />
+      <button
+        onClick={() => {
+          setMode(prev => {
+            switch (prev) {
+              case 'api':
+                return 'leo'
+              case 'leo':
+                return 'api'
+            }
+          })
+        }}
+      >
+        Switch Mode
+      </button>
+      {(() => {
+        switch (mode()) {
+          case 'leo':
+            return <LeoTester />
+          case 'api':
+            return (
+              <>
+                <ApiTester
+                  path={'/api/ros/publish'}
+                  params={[
+                    {
+                      name: 'path',
+                      type: 'string',
+                    },
+                    {
+                      name: 'type',
+                      type: 'string',
+                    },
+                    {
+                      name: 'msg',
+                      type: 'object',
+                    },
+                  ]}
+                />
+                <ApiTester
+                  path={'/api/ros/call'}
+                  params={[
+                    {
+                      name: 'path',
+                      type: 'string',
+                    },
+                    {
+                      name: 'type',
+                      type: 'string',
+                    },
+                    {
+                      name: 'params',
+                      type: 'object',
+                    },
+                  ]}
+                />
+                <WsTester
+                  path="/ws/ros/topic"
+                  additionalPath
+                  searchParams={[{ name: 'type' }]}
+                />
+              </>
+            )
+        }
+      })()}
     </div>
   )
 }
