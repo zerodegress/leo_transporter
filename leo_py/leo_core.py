@@ -1,12 +1,12 @@
 import logging
 import time
-from typing import Tuple,Optional
+from typing import Tuple, Optional
 import math
 
 from leobridge import LeoBridge
 
 LEO_ADDR = "192.168.31.200"
-logging.basicConfig(level=logging.DEBUG)
+#logging.basicConfig(level=logging.DEBUG)
 
 class LEOCore:
     """
@@ -20,7 +20,7 @@ class LEOCore:
 
     
     def __init__(self) -> None:
-        self._bridge = LeoBridge(addr=LEO_ADDR, port=5679)
+        self._bridge = LeoBridge(addr=LEO_ADDR, port=9090)
 
         self._dobot_set_ptp_jump_params(20, 100)
         self._dobot_set_home()
@@ -84,7 +84,7 @@ class LEOCore:
         :return: status: 小车底盘状态 True -> 已到达目的地 False -> 未到达目的地
         """
 
-        result = self._bridge.wait_for_message_sync("/move_base/status", "actionlib_msgs/GoalStatusArray")
+        result = self._bridge.wait_for_message("/move_base/status", "actionlib_msgs/GoalStatusArray")
         
         logging.debug("小车底盘状态：{}".format(result))
 
@@ -107,7 +107,7 @@ class LEOCore:
         :return: result: 小车底盘运动结果（到达目的地才返回返回）
         """
 
-        result = self._bridge.wait_for_message_sync("/move_base/result", "move_base_msgs/MoveBaseActionResult")
+        result = self._bridge.wait_for_message("/move_base/result", "move_base_msgs/MoveBaseActionResult")
 
         logging.debug("小车底盘运动结果：{}".format(result))
 
@@ -234,7 +234,7 @@ class LEOCore:
         
         time.sleep(25)
 
-        err_flag3 = self._dobot_set_position(0,0,200,-35,0)
+        err_flag3 = self._dobot_set_position(0,0,-200,-35,0)
 
         if not err_flag1 and not err_flag2 and not err_flag3:
             return False
@@ -292,7 +292,7 @@ class LEOCore:
 
         count = 0
         while True:
-            result = self._bridge.wait_for_message_sync("target_to_dobot_point", "apriltag_ros/TargetAprilTag")
+            result = self._bridge.wait_for_message("target_to_dobot_point", "apriltag_ros/TargetAprilTag")
             if result["id"] == tag_id:
                 break
             count += 1
@@ -333,3 +333,5 @@ class LEOCore:
             self._dobot_set_position(2,x,y,z,0)
 
             return False
+        
+leo = LEOCore()
