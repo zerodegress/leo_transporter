@@ -3,7 +3,7 @@ import roslibpy
 import time
 
 class LeoBridge:
-    def __init__(self, addr: str = '127.0.0.1', port: int = 5679) -> None:
+    def __init__(self, addr: str = '127.0.0.1', port: int = 9090) -> None:
         self.__addr = addr
         self.__port = port
         self.__ros = roslibpy.Ros(host=addr, port=port)
@@ -48,6 +48,19 @@ class LeoBridge:
             return { "err": e }, True
 
     def subscribe(self, topic: str, type: str, on_msg: Callable[[dict], None]) -> Callable[[], None]:
+        """
+        订阅话题
+        """
         sub = roslibpy.Topic(self.__ros, topic, type)
         sub.subscribe(lambda msg: on_msg(msg.data))
         return lambda: sub.unsubscribe()
+    
+    def wait_for_message(self, topic: str, type: str)  -> dict:
+        sub = roslibpy.Topic(self.__ros, topic, type)
+        res = [None]
+        def on_msg(data):
+            res[0] = data
+        sub.subscribe(lambda msg: on_msg(msg.data))
+        while True:
+
+            time.sleep(0.1)
