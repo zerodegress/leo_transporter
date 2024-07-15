@@ -11,9 +11,7 @@ import { OccupancyGrid, TFMessage } from '../../../../utils/src/msgs'
 import RosLib from 'roslib'
 
 export const LeoTester = () => {
-  const ros = new RosLib.Ros({
-    url: '/ws',
-  })
+  const [ros, setRos] = createSignal<RosLib.Ros | undefined>(undefined)
   const [canvas, setCanvas] = createSignal<HTMLCanvasElement | undefined>(
     undefined,
   )
@@ -101,7 +99,10 @@ export const LeoTester = () => {
     if (tfStaticSub_) {
       tfStaticSub_.unsubscribe()
     }
-    ros.close()
+    const ros_ = ros()
+    if (ros_) {
+      ros_.close()
+    }
   })
 
   createEffect(() => {
@@ -143,6 +144,10 @@ export const LeoTester = () => {
     <div class={styles['leo-tester']}>
       <button
         onclick={() => {
+          const ros = new RosLib.Ros({
+            url: '/ws',
+          })
+          setRos(ros)
           const mapSub = new RosLib.Topic({
             ros,
             name: '/map',
@@ -315,32 +320,38 @@ export const LeoTester = () => {
           }
           console.log(realPos_)
 
-          return
-          // fetch('/api/ros/publish', {
-          //   method: 'POST',
-          //   body: JSON.stringify({
-          //     path: '/move_base_simple/goal',
-          //     type: 'geometry_msgs/PoseStamped',
-          //     msg: {
-          //       header: {
-          //         seq: 0,
-          //         stamp: {
-          //           secs: 0,
-          //           nsecs: 0,
-          //         },
-          //         frame_id: '/map',
-          //       },
-          //       pose: {
-          //         position: {
-          //           x: realPos_.x,
-          //           y: realPos_.y,
-          //           z: map_.info.origin.position.z,
-          //         },
-          //         orientation: map_.info.origin.orientation,
-          //       },
-          //     } as msgs.PoseStamped,
-          //   }),
-          // }).then(_res => {})
+          const ros_ = ros()
+
+          if (!ros_) {
+            return
+          }
+
+          const top = new RosLib.Topic({
+            ros: ros_,
+            name: '/move_base_simple/goal',
+            messageType: 'geometry_msgs/PoseStamped',
+          })
+
+          top.publish(
+            new RosLib.Message({
+              header: {
+                seq: 0,
+                stamp: {
+                  secs: 0,
+                  nsecs: 0,
+                },
+                frame_id: '/map',
+              },
+              pose: {
+                position: {
+                  x: realPos_.x,
+                  y: realPos_.y,
+                  z: map_.info.origin.position.z,
+                },
+                orientation: map_.info.origin.orientation,
+              },
+            } as msgs.PoseStamped),
+          )
         }}
       />
     </div>
