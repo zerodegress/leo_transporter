@@ -1,0 +1,18 @@
+[package]
+name = "leorust_transform"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+bimap = "0.6.3"
+js-sys = "0.3.69"
+nalgebra = "0.33.0"
+petgraph = "0.6.5"
+serde = { version = "1.0.204", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
+wasm-bindgen = "0.2.92"
+wasm-bindgen-futures = "0.4.42"
+web-sys = { version = "0.3.69", features = ["ConsoleLogLevel", "console"] }
