@@ -62,5 +62,7 @@ class LeoBridge:
             res[0] = data
         sub.subscribe(lambda msg: on_msg(msg.data))
         while True:
-
+            if res[0] is not None:
+                break
             time.sleep(0.1)
+        return res[0]
