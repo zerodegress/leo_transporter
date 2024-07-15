@@ -65,4 +65,5 @@ class LeoBridge:
             if res[0] is not None:
                 break
             time.sleep(0.1)
+        sub.unsubscribe()
         return res[0]
