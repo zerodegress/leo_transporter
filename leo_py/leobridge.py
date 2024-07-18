@@ -43,7 +43,7 @@ class LeoBridge:
         try:
             client = roslibpy.Service(self.__ros, service, type)
             result = client.call(roslibpy.ServiceRequest(params))
-            return result.data, False
+            return result, False
         except Exception as e:
             return { "err": e }, True
 
@@ -52,7 +52,7 @@ class LeoBridge:
         订阅话题
         """
         sub = roslibpy.Topic(self.__ros, topic, type)
-        sub.subscribe(lambda msg: on_msg(msg.data))
+        sub.subscribe(lambda msg: on_msg(msg))
         return lambda: sub.unsubscribe()
     
     def wait_for_message(self, topic: str, type: str)  -> dict:
@@ -60,7 +60,7 @@ class LeoBridge:
         res = [None]
         def on_msg(data):
             res[0] = data
-        sub.subscribe(lambda msg: on_msg(msg.data))
+        sub.subscribe(lambda msg: on_msg(msg))
         while True:
             if res[0] is not None:
                 break
