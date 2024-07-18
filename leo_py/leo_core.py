@@ -15,17 +15,24 @@ class LEOCore:
 
     APRILTAG_RATE = 1000 # AprilTag坐标系转换比例( AprilTag：单位m，Dobot：单位mm)
 
-    dobot_error = 0.1 # 机械臂误差
+    dobot_error = 0.001 # 机械臂误差
     grab_height = -25 # 机械臂抓取高度
 
     
     def __init__(self) -> None:
         self._bridge = LeoBridge(addr=LEO_ADDR, port=9090)
 
-        # self._dobot_set_ptp_jump_params(20, 100)
-        # self._dobot_set_home()
-
         self.seq = 0
+
+    def init(self) -> None:
+        """
+        初始化
+        """
+
+        # 设置机械臂JUMP模式参数
+        self._dobot_set_ptp_jump_params(20, 100)
+        # 校准机械臂
+        self._dobot_set_home()
 
     # 小车底盘相关
     def _driver_set_position(self,x:float,y:float,theta:float) -> bool:
@@ -113,7 +120,7 @@ class LEOCore:
         """
         等待小车底盘到达目的地
         """
-        
+
         while True:
             if self._driver_get_status():
                 break
