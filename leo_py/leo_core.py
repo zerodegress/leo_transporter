@@ -22,8 +22,8 @@ class LEOCore:
     def __init__(self) -> None:
         self._bridge = LeoBridge(addr=LEO_ADDR, port=9090)
 
-        self._dobot_set_ptp_jump_params(20, 100)
-        self._dobot_set_home()
+        # self._dobot_set_ptp_jump_params(20, 100)
+        # self._dobot_set_home()
 
         self.seq = 0
 
@@ -63,12 +63,8 @@ class LEOCore:
             }
         }
         
-        _, _ = self._bridge.publish("/move_base_simple/goal", "geometry_msgs/PoseStamped", data)
-        
-        time.sleep(1)
-
         _, err_flag = self._bridge.publish("/move_base_simple/goal", "geometry_msgs/PoseStamped", data)
-
+        
         if err_flag:
             logging.error("设置小车底盘位置失败")
             return True
@@ -117,12 +113,12 @@ class LEOCore:
         """
         等待小车底盘到达目的地
         """
-
-        status = self._driver_get_result().get("status").get("status")
-        if status == 3:
-            logging.info("小车底盘到达目的地")
-        else:
-            logging.error("小车底盘未到达目的地，错误代码{}".format(status))
+        
+        while True:
+            if self._driver_get_status():
+                break
+            else:
+                time.sleep(1)
         
 
     # 机械臂相关
@@ -333,5 +329,6 @@ class LEOCore:
             self._dobot_set_position(2,x,y,z,0)
 
             return False
-        
+
 leo = LEOCore()
+leo._driver_set_position(-3.2,-0.7,0)
