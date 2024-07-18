@@ -1,6 +1,7 @@
 use std::{
     fs,
     process::{Command, Stdio},
+    time::Duration,
 };
 
 use clap::{Parser, Subcommand};
@@ -64,9 +65,7 @@ async fn main() -> anyhow::Result<()> {
 
                         tokio::select! {
                             res = rosrun.wait() => {
-                                if res.is_ok() {
-                                    println!("saved");
-                                } else {
+                                if res.is_err() {
                                     println!("save failed")
                                 }
                             }
@@ -78,6 +77,9 @@ async fn main() -> anyhow::Result<()> {
                     }
                 });
             }
+            tokio::spawn(async move {
+                server::run_server().await;
+            });
             child.wait().unwrap();
             println!("stop");
             stop_tx.send(())?;
@@ -113,6 +115,32 @@ async fn main() -> anyhow::Result<()> {
                 .stdin(Stdio::null())
                 .spawn()?;
 
+            tokio::spawn(async {
+                let ros = roslibrust::ClientHandle::new("ws://127.0.0.1:9090")
+                    .await
+                    .expect("create ros failed");
+                let sub = ros
+                    .subscribe::<msgs::geometry_msgs::Pose>("/robot_pose")
+                    .await
+                    .expect("subscribe failed");
+                loop {
+                    let pose = sub.most_recent().await;
+
+                    let (x, y, a) = {
+                        let rotation: Rotation3<f64> = Unit::from_quaternion(Quaternion::new(
+                            pose.orientation.w,
+                            pose.orientation.x,
+                            pose.orientation.y,
+                            pose.orientation.z,
+                        ))
+                        .into();
+                        (pose.position.x, pose.position.y, rotation.euler_angles().2)
+                    };
+
+                    fs::write(".last-pos", format!("{},{},{}", x, y, a).as_bytes()).unwrap();
+                    tokio::time::sleep(Duration::from_secs_f32(0.1));
+                }
+            });
             server::run_server().await;
             child.wait()?;
         }
