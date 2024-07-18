@@ -1,4 +1,5 @@
 <launch>
+    <include file="$(find visual_grab)/launch/visual_grab.launch" />
     <include file="$(find rosbridge_server)/launch/rosbridge_websocket.launch" />
     <include file="$(find smart_node)/launch/driver_imu.launch" />
     <include file="$(find ydlidar)/launch/ydlidar1_up.launch" />
