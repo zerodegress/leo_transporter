@@ -3,10 +3,13 @@ import time
 from typing import Tuple, Optional
 import math
 
+import roslibpy
+import roslibpy.actionlib
+
 from leobridge import LeoBridge
 
 LEO_ADDR = "192.168.31.200"
-#logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
 
 class LEOCore:
     """
@@ -21,8 +24,10 @@ class LEOCore:
     
     def __init__(self) -> None:
         self._bridge = LeoBridge(addr=LEO_ADDR, port=9090)
-
+        self.__ros = roslibpy.Ros(host=LEO_ADDR, port=9090)
+        self.__ros.run()
         self.seq = 0
+        self.goal_id = 0
 
     def init(self) -> None:
         """
@@ -42,91 +47,77 @@ class LEOCore:
         :param x: x坐标 单位：m
         :param y: y坐标 单位：m
         :param theta: 旋转角度 单位：角度
-        :return: err_flag: 错误标志
         """
+        def show_position(msg):
+            pose = msg["base_position"]["pose"]
+            logging.info("当前状态：{}".format(goal.status))
+            logging.info("小车运动中，当前位置：{}，朝向：{}".format(pose["position"],pose["orientation"]))
 
-        self.seq += 1
+        logging.info("设置小车目标位置：({},{},{})".format(x,y,theta))
+        self.goal_id += 1
         data = {
-            "header": {
-                "seq":self.seq,
-                "stamp": {
-                    "secs": 0,
-                    "nsecs": 0,
+            "target_pose":{
+                "header":{
+                    "seq": self.seq,
+                    "stamp":{
+                        "secs": 0,
+                        "nsecs": 0
+                    },
+                    "frame_id": "map"
                 },
-                "frame_id":"map",
-            },
-            "pose":{
-                "position": {
-                    "x": x,
-                    "y": y,
-                    "z": 0
-                },
-                "orientation": {
-                    "x": 0,
-                    "y": 0,
-                    "z": math.sin(math.radians(theta) / 2.0),
-                    "w": math.cos(math.radians(theta) / 2.0)
+                "pose": {
+                    "position": {
+                        "x": x,
+                        "y": y,
+                        "z": 0.0
+                    },
+                    "orientation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": math.sin(math.radians(theta) / 2.0),
+                        "w": math.cos(math.radians(theta) / 2.0)
+                    }
                 }
             }
         }
         
-        _, err_flag = self._bridge.publish("/move_base_simple/goal", "geometry_msgs/PoseStamped", data)
-        
-        if err_flag:
-            logging.error("设置小车底盘位置失败")
-            return True
+        action_client = roslibpy.actionlib.ActionClient(self.__ros, "/move_base", "move_base_msgs/MoveBaseAction")
+        goal = roslibpy.actionlib.Goal(action_client, roslibpy.Message(data))
+        goal.on("feedback", show_position)
+        print(goal.goal_id)
+        try:
+            goal.send()
+            logging.info("小车底盘位置设置成功，正在等待小车抵达目的地")
+            goal.wait()
+        except KeyboardInterrupt:
+            logging.warning("检测到键盘中断，停止小车运动")
+            self._driver_stop_position()
+        except Exception as e:
+            logging.error("设置小车底盘位置失败，错误信息：{}".format(e))
+            self._driver_stop_position()
         else:
-            self._driver_position_wait()
+            logging.info(goal.result)
+            logging.info("小车抵达目的地")
+        finally:
+            action_client.dispose()
 
-            return False
-
-    def _driver_get_status(self) -> bool:
+    def _driver_stop_position(self) -> None:
         """
-        获取小车底盘状态
-
-        :return: status: 小车底盘状态 True -> 已到达目的地 False -> 未到达目的地
+        停止小车底盘
+        ！！！goal.cancel()无法使用
         """
-
-        result = self._bridge.wait_for_message("/move_base/status", "actionlib_msgs/GoalStatusArray")
-        
-        logging.debug("小车底盘状态：{}".format(result))
-
-        if len(result.get("status_list")) == 2 and result.get("status_list")[1].get("status") == 3:
-            # status_list 是一个列表，如果有两个元素代表小车在运动中
-            status = True
-        elif len(result.get("status_list")) == 1 and result.get("status_list")[0].get("status") == 3:
-            status = True
+        try:
+            talker = roslibpy.Topic(self.__ros, "/move_base/cancel", "actionlib_msgs/GoalID")
+            talker.publish(roslibpy.Message({}))
+        except Exception as e:
+            logging.error("停止小车底盘失败，错误信息：{}".format(e))
         else:
-            status = False
-        
-        logging.info("小车是否到达目的地：{}".format(status))
+            logging.info("小车底盘停止成功")
+        finally:
+            time.sleep(0.1)
+            talker.unadvertise()
 
-        return status
 
-    def _driver_get_result(self) -> dict:
-        """
-        获取小车底盘运动结果
-
-        :return: result: 小车底盘运动结果（到达目的地才返回返回）
-        """
-
-        result = self._bridge.wait_for_message("/move_base/result", "move_base_msgs/MoveBaseActionResult")
-
-        logging.debug("小车底盘运动结果：{}".format(result))
-
-        return result
-    
-    def _driver_position_wait(self) -> None:
-        """
-        等待小车底盘到达目的地
-        """
-
-        while True:
-            if self._driver_get_status():
-                break
-            else:
-                time.sleep(1)
-        
 
     # 机械臂相关
     def _dobot_set_ptp_jump_params(self,jump_height:float, z_limit:float) -> bool:
@@ -338,4 +329,3 @@ class LEOCore:
             return False
 
 leo = LEOCore()
-leo._driver_set_position(-3.2,-0.7,0)
