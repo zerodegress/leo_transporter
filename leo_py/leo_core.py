@@ -251,7 +251,7 @@ class LEOCore:
         :param suck: ture: 吸附 false: 释放
         """
         try:
-            client = roslibpy.Service(self.__ros, "/DobotServer/SetHOMECmd", "dobot/SetHOMECmd")
+            client = roslibpy.Service(self.__ros, "/DobotServer/SetEndEffectorLaser", "dobot/SetEndEffectorLaser")
             params = {
                 "enableCtrl": enable_ctrl,
                 "suck": suck
