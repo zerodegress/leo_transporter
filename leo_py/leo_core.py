@@ -2,6 +2,7 @@ import logging
 import time
 from typing import Tuple, Optional
 import math
+import sys
 
 import roslibpy
 import roslibpy.actionlib
@@ -19,7 +20,7 @@ class LEOCore:
     dobot_error = 0.001 # 机械臂误差
     grab_height = -25 # 机械臂抓取高度
 
-    
+
     def __init__(self) -> None:
         self.__ros = roslibpy.Ros(host=LEO_ADDR, port=9090)
         self.__ros.run()
@@ -81,7 +82,6 @@ class LEOCore:
         action_client = roslibpy.actionlib.ActionClient(self.__ros, "/move_base", "move_base_msgs/MoveBaseAction")
         goal = roslibpy.actionlib.Goal(action_client, roslibpy.Message(data))
         goal.on("feedback", show_position)
-        print(goal.goal_id)
         try:
             goal.send()
             logging.info("小车底盘位置设置成功，正在等待小车抵达目的地")
@@ -89,11 +89,12 @@ class LEOCore:
         except KeyboardInterrupt:
             logging.warning("检测到键盘中断，停止小车运动")
             self._driver_stop_position()
+            sys.exit()
         except Exception as e:
             logging.error("设置小车底盘位置失败，错误信息：{}".format(e))
             self._driver_stop_position()
+            sys.exit()
         else:
-            logging.info(goal.result)
             logging.info("小车抵达目的地")
         finally:
             action_client.dispose()
@@ -108,6 +109,7 @@ class LEOCore:
             talker.publish(roslibpy.Message({}))
         except Exception as e:
             logging.error("停止小车底盘失败，错误信息：{}".format(e))
+            sys.exit()
         else:
             logging.info("小车底盘停止成功")
         finally:
@@ -135,6 +137,7 @@ class LEOCore:
             client.call(roslibpy.ServiceRequest(params))
         except Exception as e:
             logging.error("设置机械臂JUMP模式参数失败，错误信息：{}".format(e))
+            sys.exit()
 
     def _dobot_get_position(self) -> Tuple[float,float,float,float,Tuple[float,float,float]]:
         """
@@ -145,20 +148,20 @@ class LEOCore:
         try:
             client = roslibpy.Service(self.__ros, "/DobotServer/GetPose", "dobot/GetPose")
             result = client.call(roslibpy.ServiceRequest({}))
+            x = result.get("x")
+            x = result.get("x")
+            y = result.get("y")
+            z = result.get("z")
+            r = result.get("r")
+            jointAngle = tuple(result.get("jointAngle"))
         except Exception as e:
             logging.error("获取dobot位置失败，错误信息：{}".format(e))
-            return
+            sys.exit()
         else:
             logging.info("获取dobot位置成功")
-
-        x = result.get("x")
-        y = result.get("y")
-        z = result.get("z")
-        r = result.get("r")
-        jointAngle = tuple(result.get("jointAngle"))
-        logging.info("机械臂坐标系:({}，{}，{},{})，机械臂关节轴{}".format(x,y,z,r,jointAngle))
+            logging.info("机械臂坐标系:({}，{}，{},{})，机械臂关节轴{}".format(x,y,z,r,jointAngle))
         
-        return x,y,z,r,jointAngle
+            return x,y,z,r,jointAngle
     
     def _dobot_position_wait(self, expected_x:float, expected_y:float, expected_z:float, expected_r:float) -> None:
         """
@@ -202,7 +205,7 @@ class LEOCore:
         """
         if not ptpMode in (0,1,2):
             logging.error("暂不支持该ptpMode：{}".format(ptpMode))
-            return
+            sys.exit()
         
         try:
             client = roslibpy.Service(self.__ros, "/DobotServer/SetPTPCmd", "dobot/SetPTPCmd")
@@ -217,6 +220,7 @@ class LEOCore:
             self._dobot_position_wait(x, y, z, r)
         except Exception as e:
             logging.error("设置dobot位置失败，错误信息：{}".format(e))
+            sys.exit()
         else:
             logging.info("设置dobot位置成功")
 
@@ -226,7 +230,7 @@ class LEOCore:
         """
         logging.info("开始安全复位")
         try:
-            self._dobot_set_position(0,200,0,100,0)
+            self._dobot_set_position(1,200,0,100,0)
             client = roslibpy.Service(self.__ros, "/DobotServer/SetHOMECmd", "dobot/SetHOMECmd")
             logging.info("开始校准机械臂")
             client.call(roslibpy.ServiceRequest({}))
@@ -235,6 +239,7 @@ class LEOCore:
             self._dobot_set_position(0,0,150,-35,0)
         except Exception as e:
             logging.error("设置dobot复位失败，错误信息：{}".format(e))
+            sys.exit()
         else:
             logging.info("设置dobot复位成功")
     
@@ -254,6 +259,7 @@ class LEOCore:
             client.call(roslibpy.ServiceRequest(params))
         except Exception as e:
             logging.error("设置dobo吸盘失败，错误信息：{}".format(e))
+            sys.exit()
         else:
             logging.info("设置dobot吸盘成功")
 
@@ -285,6 +291,7 @@ class LEOCore:
                     time.sleep(0.1)
         except Exception as e:
             logging.error("获取AprilTag位置失败，错误信息：{}".format(e))
+            sys.exit()
         else:
             logging.info("获取AprilTag位置成功")
         finally:
