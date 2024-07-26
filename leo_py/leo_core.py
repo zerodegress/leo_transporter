@@ -268,16 +268,19 @@ class LEOCore:
         判断机械臂是否有（超限）报警
         """
         client = roslibpy.Service(self.__ros, "/DobotServer/GetAlarmsState", "dobot/GetAlarmsState")
-        if client.call(roslibpy.ServiceRequest({})) != [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]:
-            self._dobot_clear_alarm()
-            raise RuntimeError("机械臂超限！已清除报警！请检查程序！")
+        result = client.call(roslibpy.ServiceRequest({}))
+
+        # if client.call(roslibpy.ServiceRequest({})) != [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]:
+        #     self._dobot_clear_alarm()
+        #     raise RuntimeError("机械臂超限！已清除报警！请检查程序！")
             
     def _dobot_clear_alarm(self):
         """
         清除机械臂报警
         """
         client = roslibpy.Service(self.__ros, "/DobotServer/ClearAllAlarmsState", "dobot/ClearAllAlarmsState")
-        client.call(roslibpy.ServiceRequest({}))
+        result = client.call(roslibpy.ServiceRequest({}))
+        print(result)
 
     def _apriltag_get_position(self, tag_id:int) -> Tuple[float,float]:
         """
