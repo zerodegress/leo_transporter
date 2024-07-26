@@ -224,6 +224,13 @@ class LEOCore:
         else:
             logging.info("设置dobot位置成功")
 
+    def _dobot_set_position_safe(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0) -> None:
+        """
+        安全移动机械臂
+        """
+        self._dobot_set_position(ptpMode=1, x=0, y=100, z= 100, r=0)
+        self._dobot_set_position(ptpMode=ptpMode, x=x, y=y, z=z, r=r)
+
     def _dobot_set_home(self) -> None:
         """
         安全复位
@@ -243,18 +250,28 @@ class LEOCore:
         else:
             logging.info("设置dobot复位成功")
     
-    def _dobot_set_suction_cup(self,enable_ctrl:bool, suck:bool) -> None:
+    def _dobot_set_suction_cup(self, enable_ctrl:bool, suck:bool) -> None:
         """
         吸盘控制
 
         :param enable_ctrl: 是否启用控制
         :param suck: ture: 吸附 false: 释放
         """
+        if enable_ctrl:
+            _enable_ctrl = 1
+        else:
+            _enable_ctrl = 0
+
+        if suck:
+            _suck = 1
+        else:
+            _suck = 0
+
         try:
-            client = roslibpy.Service(self.__ros, "/DobotServer/SetEndEffectorLaser", "dobot/SetEndEffectorLaser")
+            client = roslibpy.Service(self.__ros, "/DobotServer/SetEndEffectorSuctionCup", "dobot/SetEndEffectorSuctionCup")
             params = {
-                "enableCtrl": enable_ctrl,
-                "suck": suck
+                "enableCtrl": _enable_ctrl,
+                "suck": _suck
             }
             client.call(roslibpy.ServiceRequest(params))
         except Exception as e:
