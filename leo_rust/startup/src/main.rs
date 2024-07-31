@@ -8,7 +8,6 @@ use clap::{Parser, Subcommand};
 use nalgebra::{Quaternion, Rotation3, Unit};
 
 mod msgs;
-mod server;
 
 #[derive(Parser)]
 struct Cli {
@@ -76,9 +75,6 @@ async fn main() -> anyhow::Result<()> {
                     }
                 });
             }
-            tokio::spawn(async move {
-                server::run_server().await;
-            });
             child.wait().unwrap();
             println!("stop");
             stop_tx.send(())?;
@@ -139,7 +135,6 @@ async fn main() -> anyhow::Result<()> {
                     fs::write(".last-pos", format!("{},{},{}", x, y, a).as_bytes()).unwrap();
                 }
             });
-            server::run_server().await;
             child.wait()?;
         }
     }
