@@ -1,7 +1,6 @@
 use std::{
     fs,
     process::{Command, Stdio},
-    time::Duration,
 };
 
 use clap::{Parser, Subcommand};
@@ -138,7 +137,6 @@ async fn main() -> anyhow::Result<()> {
                     };
 
                     fs::write(".last-pos", format!("{},{},{}", x, y, a).as_bytes()).unwrap();
-                    tokio::time::sleep(Duration::from_secs_f32(0.1));
                 }
             });
             server::run_server().await;

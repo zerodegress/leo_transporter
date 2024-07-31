@@ -1,5 +1,3 @@
-use std::{env::current_dir, process::Command};
-
 fn main() -> std::io::Result<()> {
     println!("cargo::rerun-if-changed=../../leo_js/web/dist");
     // Command::new("pnpm")

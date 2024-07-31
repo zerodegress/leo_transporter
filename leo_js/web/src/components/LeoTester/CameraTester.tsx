@@ -1,7 +1,6 @@
-import ROSLIB from 'roslib'
-import { createEffect, createSignal, onCleanup } from 'solid-js'
+// import ROSLIB from 'roslib'
 
-export const CameraTester = (props: { ros: ROSLIB.Ros | undefined }) => {
+export const CameraTester = (/* props: { ros: ROSLIB.Ros | undefined } */) => {
   // const [image, setImage] = createSignal<Uint8Array | undefined>(undefined)
   // const [camSub, setCamSub] = createSignal<ROSLIB.Topic | undefined>(undefined)
   // const [imageDataUrl, setImageDataUrl] = createSignal<string | undefined>(

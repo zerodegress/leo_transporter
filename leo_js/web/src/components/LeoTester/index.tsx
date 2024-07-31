@@ -9,7 +9,6 @@ import {
 } from './transform'
 import { OccupancyGrid, TFMessage } from '../../../../utils/src/msgs'
 import RosLib from 'roslib'
-import { CameraTester } from './CameraTester'
 
 export const LeoTester = () => {
   const [ros, setRos] = createSignal<RosLib.Ros | undefined>(undefined)
@@ -146,7 +145,7 @@ export const LeoTester = () => {
       <button
         onclick={() => {
           const ros = new RosLib.Ros({
-            url: '/ws',
+            url: 'ws://192.168.31.200:9090',
           })
           setRos(ros)
           const mapSub = new RosLib.Topic({
@@ -259,7 +258,6 @@ export const LeoTester = () => {
       >
         Disconnect
       </button>
-      <CameraTester ros={ros()} />
       <div class={styles['leo-tester-field']}>
         <div>scale</div>
         <input
