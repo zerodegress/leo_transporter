@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand};
 use nalgebra::{Quaternion, Rotation3, Unit};
 
 mod msgs;
+mod server;
 
 #[derive(Parser)]
 struct Cli {
@@ -41,7 +42,7 @@ async fn main() -> anyhow::Result<()> {
             ctrlc::set_handler(|| {}).unwrap();
             let (stop_tx, stop_rx) = tokio::sync::broadcast::channel::<()>(1);
             {
-                let mut stop_rx = stop_rx;
+                let mut stop_rx_ = stop_rx.resubscribe();
                 tokio::spawn(async move {
                     println!("started map saver");
                     loop {
@@ -67,31 +68,44 @@ async fn main() -> anyhow::Result<()> {
                                     println!("save failed")
                                 }
                             }
-                            _ = stop_rx.recv() => {
+                            _ = stop_rx_.recv() => {
                                 println!("exited");
                                 break;
                             }
                         }
                     }
                 });
+                let mut stop_rx = stop_rx.resubscribe();
+                tokio::spawn(async move {
+                    loop {
+                        tokio::select! {
+                            pose = sub.most_recent() => {
+                                let (x, y, a) = {
+                                    let rotation: Rotation3<f64> = Unit::from_quaternion(Quaternion::new(
+                                        pose.orientation.w,
+                                        pose.orientation.x,
+                                        pose.orientation.y,
+                                        pose.orientation.z,
+                                    ))
+                                    .into();
+                                    (pose.position.x, pose.position.y, rotation.euler_angles().2)
+                                };
+
+                                fs::write(".last-pos", format!("{},{},{}", x, y, a).as_bytes()).unwrap();
+                            }
+                            _ = stop_rx.recv() => {
+                                break;
+                            }
+                        }
+                    }
+                });
             }
+            tokio::spawn(async move {
+                server::run_server().await;
+            });
             child.wait().unwrap();
             println!("stop");
             stop_tx.send(())?;
-            let pose = sub.most_recent().await;
-
-            let (x, y, a) = {
-                let rotation: Rotation3<f64> = Unit::from_quaternion(Quaternion::new(
-                    pose.orientation.w,
-                    pose.orientation.x,
-                    pose.orientation.y,
-                    pose.orientation.z,
-                ))
-                .into();
-                (pose.position.x, pose.position.y, rotation.euler_angles().2)
-            };
-
-            fs::write(".last-pos", format!("{},{},{}", x, y, a).as_bytes()).unwrap();
         }
         SubCommand::Navigation => {
             let last_pose = fs::read_to_string(".last-pos")?;
@@ -135,6 +149,7 @@ async fn main() -> anyhow::Result<()> {
                     fs::write(".last-pos", format!("{},{},{}", x, y, a).as_bytes()).unwrap();
                 }
             });
+            server::run_server().await;
             child.wait()?;
         }
     }

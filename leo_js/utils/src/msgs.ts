@@ -62,6 +62,11 @@ export type Time = {
 }
 
 export type GoalID = {
-  stamp: Time,
-  id: string,
+  stamp: Time
+  id: string
+}
+
+export type PoseArray = {
+  header: Header
+  poses: Pose[]
 }
