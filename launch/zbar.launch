@@ -1,0 +1,7 @@
+<launch>
+    <node pkg="zbar_ros" type="barcode_reader_node" name="zbar_ros" respawn="true" output="screen">
+        <remap from="image" to="/usb_cam/image_correct" />
+        <remap from="barcode" to="/zbar_ros/barcode" />
+        <param name="throttle_repeated_barcodes" value="0.0" />
+    </node>
+</launch>
