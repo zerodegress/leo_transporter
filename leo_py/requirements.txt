@@ -2,3 +2,4 @@ requests==2.9.1
 websockets==7.0
 roslibpy==1.7.0
 opencv-python==4.10.0.82
+PyYAML==6.0.1
