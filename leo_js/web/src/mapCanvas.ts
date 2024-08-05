@@ -1,5 +1,6 @@
 export const drawMapWithCanvas = (
   canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
   mapData: Uint8Array,
   options: {
     width: number
@@ -12,10 +13,7 @@ export const drawMapWithCanvas = (
   },
 ) => {
   const { width, height } = options
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    return
-  }
+  const ctx = context
   const tmpCanvas = document.createElement('canvas')
   tmpCanvas.width = width
   tmpCanvas.height = height
@@ -32,16 +30,5 @@ export const drawMapWithCanvas = (
     imageData.data[i * 4 + 3] = 255
   }
   tmpCtx.putImageData(imageData, 0, 0)
-  ctx.clearRect(0, 0, 1000, 1000)
-  ctx.drawImage(
-    tmpCanvas,
-    0,
-    0,
-    width,
-    height,
-    options.offset?.x || 0,
-    options.offset?.y || 0,
-    width * (options.scale || 0),
-    height * (options.scale || 0),
-  )
+  ctx.drawImage(tmpCanvas, 0, 0)
 }

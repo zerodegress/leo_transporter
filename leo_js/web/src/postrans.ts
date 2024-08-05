@@ -1,5 +1,3 @@
-export { lookup_transform_from_bufs as lookupTransformFromBufs } from '../../../autogen/transform/leorust_transform'
-
 export const convertMapPosToRealPos = (
   mapPos: { x: number; y: number },
   options: {

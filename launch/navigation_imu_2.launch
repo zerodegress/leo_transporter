@@ -1,5 +1,6 @@
 <launch>
-    <include file="$(find visual_grab)/launch/visual_grab.launch" />
+    <include file="/home/eaibot/leo_transporter/launch/robot_arm.launch" />
+    <include file="/home/eaibot/leo_transporter/launch/zbar.launch" />
     <include file="$(find rosbridge_server)/launch/rosbridge_websocket.launch" />
     <include file="$(find smart_node)/launch/driver_imu.launch" />
     <include file="$(find ydlidar)/launch/ydlidar1_up.launch" />
@@ -10,12 +11,14 @@
     <arg name="initial_pose_x" default="0.0" />
     <arg name="initial_pose_y" default="0.0" />
     <arg name="initial_pose_a" default="0.0" />
-    <include file="$(find dashgo_nav)/launch/include/imu/amcl.launch.xml">
+    <include file="/home/eaibot/leo_transporter/launch/amcl.launch">
         <arg name="initial_pose_x" value="$(arg initial_pose_x)" />
         <arg name="initial_pose_y" value="$(arg initial_pose_y)" />
         <arg name="initial_pose_a" value="$(arg initial_pose_a)" />
     </include>
     <include file="$(find dashgo_nav)/launch/include/imu/teb_move_base.launch" />
+    <node name="tf2_web_republisher" pkg="tf2_web_republisher" type="tf2_web_republisher"
+        output="screen" />
     <node name="robot_pose_publisher" pkg="robot_pose_publisher" type="robot_pose_publisher" />
 
     <node pkg="laser_filters" type="scan_to_scan_filter_chain" output="screen" name="laser_filter">

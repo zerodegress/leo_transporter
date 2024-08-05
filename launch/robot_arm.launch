@@ -1,0 +1,12 @@
+<launch> <!-- set to value="gdbserver localhost:10000" for remote debugging -->
+    <arg name="apriltag_node_namespace" default="apriltag_ros_continuous_node" />
+    <include file="$(find probot_vision)/launch/usb_cam_in_hand.launch" />
+    <include file="$(find dobot)/launch/DobotServer.launch" />
+    <node name="image_correct" pkg="probot_vision" type="image_correct" output="screen" />
+    <include file="$(find apriltag_ros)/launch/continuous_detection.launch">
+        <arg name="node_namespace"
+            value="$(arg apriltag_node_namespace)" />
+    </include>
+    <rosparam command="load" file="/home/eaibot/leo_transporter/config/april_tag.yaml"
+        ns="$(arg apriltag_node_namespace)" />
+</launch>

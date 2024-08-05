@@ -1,11 +1,14 @@
 <launch>
-    <include file="$(find visual_grab)/launch/visual_grab.launch" />
+    <include file="/home/eaibot/leo_transporter/launch/robot_arm.launch" />
+    <include file="/home/eaibot/leo_transporter/launch/zbar.launch" />
     <include file="$(find rosbridge_server)/launch/rosbridge_websocket.launch" />
     <include file="$(find smart_node)/launch/driver_imu.launch" />
     <include file="$(find ydlidar)/launch/ydlidar1_up.launch" />
     <include file="$(find dashgo_description)/launch/dashgo_description.launch" />
     <include file="$(find dashgo_nav)/launch/include/imu/gmapping_base.launch" />
     <include file="$(find dashgo_nav)/launch/include/imu/teb_move_base.launch" />
+    <node name="tf2_web_republisher" pkg="tf2_web_republisher" type="tf2_web_republisher"
+        output="screen" />
     <node name="robot_pose_publisher" pkg="robot_pose_publisher" type="robot_pose_publisher" />
     <node name="robot_data" pkg="dashgo_tools" type="robot_data.py" respawn="true" />
     <node name="scan_cloud" pkg="dashgo_tools" type="get_scan_data" respawn="true" />
