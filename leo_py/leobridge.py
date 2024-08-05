@@ -2,6 +2,8 @@ from typing import Callable,Tuple
 import roslibpy
 import time
 
+import roslibpy.tf
+
 class LeoBridge:
     def __init__(self, addr: str = '127.0.0.1', port: int = 9090) -> None:
         self.__addr = addr

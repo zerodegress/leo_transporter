@@ -1,11 +1,12 @@
 import logging
 import time
-from typing import Tuple, Optional
+from typing import Tuple
 import math
 import sys
 
 import roslibpy
 import roslibpy.actionlib
+import roslibpy.tf
 
 LEO_ADDR = "192.168.31.200"
 logging.basicConfig(level=logging.INFO)
@@ -15,27 +16,65 @@ class LEOCore:
     LEO 机器人核心控制类
     """
 
-    APRILTAG_RATE = 1000 # AprilTag坐标系转换比例( AprilTag：单位m，Dobot：单位mm)
+    APRILTAG_RATE = 1000 # AprilTag坐标系转换比例(AprilTag：单位m，Dobot：单位mm)
 
     dobot_error = 0.001 # 机械臂误差
     grab_height = -25 # 机械臂抓取高度
-
+    EXPRESS_ON_DRIVER_TO_GET = {"ptpMode":1,"x":93.69,"y":210.91,"z":20,"r":60} # 小车上的快递位置
+    DOBOT_DEAFULT_POSITION = (1,0,170,40,0) # 机械臂默认位置
 
     def __init__(self) -> None:
         self.__ros = roslibpy.Ros(host=LEO_ADDR, port=9090)
         self.__ros.run()
         self.seq = 0
         self.goal_id = 0
+        self.apriltag_msg = {} # 格式： {id:{"x": 1.0, "y": 1.0, "z": 1.0}}
 
     def init(self) -> None:
         """
         初始化
         """
-
+        
         # 设置机械臂JUMP模式参数
         self._dobot_set_ptp_jump_params(20, 100)
         # 校准机械臂
-        self._dobot_set_home()
+        self._dobot_init()
+
+    # 初始化服务
+    def _drvier_init(self):
+        """"初始化AMCL"""
+        client = roslibpy.Service(self.__ros, "/global_localization", "")
+        logging.info("初始化AMCL")
+        client.call(roslibpy.ServiceRequest({}))
+
+    def _dobot_init(self) -> None:
+        """安全复位"""
+        logging.info("开始安全复位")
+        try:
+            self._dobot_set_position(1, 200, 0, 100, -90)
+            client = roslibpy.Service(self.__ros, "/DobotServer/SetHOMECmd", "dobot/SetHOMECmd")
+            logging.info("开始校准机械臂")
+            client.call(roslibpy.ServiceRequest({}))
+            time.sleep(25)
+            logging.info("校准机械臂完成")
+            self._dobot_set_position(0,0,150,-35,0)
+        except Exception as e:
+            logging.error("设置dobot复位失败，错误信息：{}".format(e))
+            sys.exit()
+        else:
+            logging.info("设置dobot复位成功")
+
+    def _apriltag_init(self):
+        """实时监听 AprilTag 信息并更新属性"""
+        def update_info(msg: dict):
+            self.apriltag_msg = {}
+            for detection  in msg.get("detections"): 
+                apriltag_id = detection.get("id")[0]
+                if apriltag_id >= 0:
+                    self.apriltag_msg[apriltag_id] = detection["pose"]["pose"]["pose"]["position"]
+
+        listener = roslibpy.Topic(self.__ros, "/tag_detections", "apriltag_ros/AprilTagDetectionArray")
+        listener.subscribe(update_info)
 
     # 小车底盘相关
     def _driver_set_position(self,x:float,y:float,theta:float) -> bool:
@@ -48,8 +87,8 @@ class LEOCore:
         """
         def show_position(msg):
             pose = msg["base_position"]["pose"]
-            logging.info("当前状态：{}".format(goal.status))
-            logging.info("小车运动中，当前位置：{}，朝向：{}".format(pose["position"],pose["orientation"]))
+            logging.debug("当前状态：{}".format(goal.status))
+            logging.debug("小车运动中，当前位置：{}，朝向：{}".format(pose["position"],pose["orientation"]))
 
         logging.info("设置小车目标位置：({},{},{})".format(x,y,theta))
         self.goal_id += 1
@@ -116,8 +155,6 @@ class LEOCore:
             time.sleep(0.1)
             talker.unadvertise()
 
-
-
     # 机械臂相关
     def _dobot_set_ptp_jump_params(self,jump_height:float, z_limit:float) -> bool:
         """
@@ -159,7 +196,7 @@ class LEOCore:
             sys.exit()
         else:
             logging.info("获取dobot位置成功")
-            logging.info("机械臂坐标系:({}，{}，{},{})，机械臂关节轴{}".format(x,y,z,r,jointAngle))
+            logging.info(f"机械臂坐标系:({x}，{y}，{z},{r})，机械臂关节轴{jointAngle}")
         
             return x,y,z,r,jointAngle
     
@@ -172,7 +209,7 @@ class LEOCore:
         """
         while True:
             now_x, now_y, now_z, now_r, _ = self._dobot_get_position()
-            logging.info("机械臂运动中，当前位置：({},{},{},{})".format(now_x,now_y,now_z,now_r))
+            logging.debug("机械臂运动中，当前位置：({},{},{},{})".format(now_x,now_y,now_z,now_r))
             if (
                 abs(now_x-expected_x) < self.dobot_error 
                 and abs(now_y-expected_y) < self.dobot_error 
@@ -183,6 +220,35 @@ class LEOCore:
                 
             time.sleep(0.5)
     
+    def _dobot_shelf_express_catch(self,x:float,y:float,z:float,r:float) -> None:
+        """
+        机械臂抓取货物，并将快递放置在车斗上
+        """
+        self._dobot_set_position(1, x, y, z, r)
+        self._dobot_set_position(1, x, y-50, z, r)
+        self._dobot_set_position(1, x, y-110, z, r)
+        
+        self._dobot_set_position(1, x, y-110, z-10, r)
+        self._dobot_set_suction_cup(True, True)
+        time.sleep(0.5)
+        self._dobot_set_position(1, x, y-50, z, r)
+        self._dobot_set_position(1, x, y, z, r)
+        self._dobot_set_position(*self.DOBOT_DEAFULT_POSITION)
+        self._dobot_set_suction_cup(False, False)
+
+    def _dobot_catch_in_driver(self,num:int) -> None:
+        """
+        机械臂抓取车斗上的快递
+        """
+        self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"], self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        if num == 1:
+            self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"]-87, self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        if num == 2:
+            self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"]-50, self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        time.sleep(0.5)
+        self._dobot_set_suction_cup(True, True)
+        self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"], self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        
     def _dobot_set_position(self,ptpMode:int, x:float, y:float, z:float, r:float = 0.0) -> None:
         """
         设置机械臂位置
@@ -192,16 +258,6 @@ class LEOCore:
         :param y: y坐标
         :param z: z坐标
         :param r: r坐标
-
-        当Y=-310时，Z的范围是   -90~100
-        当Y=-300时, Z的范围是  -100 ~120
-        当Y=-290时，Z的范围是   -110~135
-        注意，这里下方有气泵阻挡，所以Y不能大于-235
-        当Y=-235时，Z的范围是   -140~165
-        Z=85  Y的范围是    -310 ~  -190
-        Z=55  Y的范围是    -320 ~  -175
-        Z= 95  Y的范围是	  -310 ~-190
-        Z= -17 Y的范围是	  -328 ~ -174
         """
         if not ptpMode in (0,1,2):
             logging.error("暂不支持该ptpMode：{}".format(ptpMode))
@@ -223,32 +279,6 @@ class LEOCore:
             sys.exit()
         else:
             logging.info("设置dobot位置成功")
-
-    def _dobot_set_position_safe(self, ptpMode:int, x:float, y:float, z:float, r:float = 0.0) -> None:
-        """
-        安全移动机械臂
-        """
-        self._dobot_set_position(ptpMode=1, x=0, y=100, z= 100, r=0)
-        self._dobot_set_position(ptpMode=ptpMode, x=x, y=y, z=z, r=r)
-
-    def _dobot_set_home(self) -> None:
-        """
-        安全复位
-        """
-        logging.info("开始安全复位")
-        try:
-            self._dobot_set_position(1,200,0,100,0)
-            client = roslibpy.Service(self.__ros, "/DobotServer/SetHOMECmd", "dobot/SetHOMECmd")
-            logging.info("开始校准机械臂")
-            client.call(roslibpy.ServiceRequest({}))
-            time.sleep(25)
-            logging.info("校准机械臂完成")
-            self._dobot_set_position(0,0,150,-35,0)
-        except Exception as e:
-            logging.error("设置dobot复位失败，错误信息：{}".format(e))
-            sys.exit()
-        else:
-            logging.info("设置dobot复位成功")
     
     def _dobot_set_suction_cup(self, enable_ctrl:bool, suck:bool) -> None:
         """
@@ -279,78 +309,10 @@ class LEOCore:
             sys.exit()
         else:
             logging.info("设置dobot吸盘成功")
-
-    def _dobot_get_alarm(self):
-        """
-        判断机械臂是否有（超限）报警
-        """
-        client = roslibpy.Service(self.__ros, "/DobotServer/GetAlarmsState", "dobot/GetAlarmsState")
-        result = client.call(roslibpy.ServiceRequest({}))
-
-        # if client.call(roslibpy.ServiceRequest({})) != [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]:
-        #     self._dobot_clear_alarm()
-        #     raise RuntimeError("机械臂超限！已清除报警！请检查程序！")
             
-    def _dobot_clear_alarm(self):
-        """
-        清除机械臂报警
-        """
-        client = roslibpy.Service(self.__ros, "/DobotServer/ClearAllAlarmsState", "dobot/ClearAllAlarmsState")
-        result = client.call(roslibpy.ServiceRequest({}))
-        print(result)
-
-    def _apriltag_get_position(self, tag_id:int) -> Tuple[float,float]:
-        """
-        获取 AprilTag 位置
-
-        :param tag_id: AprilTag ID
-        :return: x,y: x,y 位置坐标， z 坐标无法通过该方法获取
-        """
-        position = (None,None)
-        MAX_TRY = 10
-
-        def on_msg(msg):
-            if msg["id"] == tag_id:
-                point = msg["pose"]["point"]
-                position = (point["x"], point["y"])
-
-        try:
-            sub = roslibpy.Topic(self.__ros, "target_to_dobot_point", "apriltag_ros/TargetAprilTag")
-            sub.subscribe(on_msg)
-            count = 0
-            while position == (None,None):
-                count += 1
-
-                if count >= MAX_TRY:
-                    raise RuntimeError("未找到AprilTag ID：{}".format(tag_id,))
-                else:
-                    time.sleep(0.1)
-        except Exception as e:
-            logging.error("获取AprilTag位置失败，错误信息：{}".format(e))
-            sys.exit()
-        else:
-            logging.info("获取AprilTag位置成功")
-        finally:
-            sub.unsubscribe()
-
-        x = position[0] * self.APRILTAG_RATE
-        y = position[0] * self.APRILTAG_RATE
-
-        logging.info("AprilTag坐标系:({},{})".format(x,y))
-
-        return x, y
-    
-    def _dobot_track_apriltag(self, tag_id:int, z:Optional[float] = None) -> None:
-        """
-        根据 AprilTag ID 追踪目标
-
-        :param tag_id: AprilTag ID
-        :param z: 机械臂抓取高度（默认self.grab_height）
-        """
-        x, y = self._apriltag_get_position(tag_id)
-        if z is None:
-            z = self.grab_height
-
-        self._dobot_set_position(2,x,y,z,0)
+    def _dobot_set_scan_postion(self):
+        """AprilTag观察位"""
+        self._dobot_set_position(1,0,-200,50,-90)
+        self._dobot_set_position(1,0,-165,30,-90)
 
 leo = LEOCore()

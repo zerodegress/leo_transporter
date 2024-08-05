@@ -1,0 +1,74 @@
+Origin: [0, 0, 0] # 出发点位置
+MidpointShelf: [1.4307627841103856, -1.8135082197730317, -38.59299830994354] # 靠近货架的中间点 # 朝向货架： -0.49386560192028
+MidpointBox: [0.5896508522303354, -1.5910985925072636] # 靠近快递箱的中间点 # 朝向货架：-0.4052048866929701
+
+DobotDefaultPostion: [1,0,165,40,0] # 运动状态机械臂默认位置
+DobotScanPostion: [1,0,165,30,-90] # 检测AprilTag时机械臂位置
+
+Shelves:
+  0:
+    DriverPostion: [2.233085782421353, -2.266407474633343, 136.74852658517617]
+    DobotPositionHight: [0, -200, 72, -180]
+    DobotPositionLow: [0, -200, -40, -180]
+
+  1: 
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  2:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  3:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  4:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+Destinations:
+  0: # 抛弃快递箱
+    DriverPostion: []
+    DobotPosition: []
+
+  1:  
+    DriverPostion: [0.7099572131602425, -0.07013199162875505, -173.9764726483271]
+    DobotPosition: [0, -310,40, -180]
+    
+
+  2:
+    DriverPostion: []
+    DobotPosition: []
+
+  3:
+    DriverPostion: [-0.24497442962139038, 0.6473021978881666, -125.35417699131857]
+    DobotPosition: [0, -260, 40, -180]
+
+  4:
+    DriverPostion: []
+    DobotPosition: []
+
+  5:
+    DriverPostion: []
+    DobotPosition: []
+
+  6:
+    DriverPostion: []
+    DobotPosition: []
+
+  7:
+    DriverPostion: []
+    DobotPosition: []
+
+# 货架-AprilTag对照表
+ShelfApril:
+  0: [2,0,99,99]
+  1: []
+  2: []
+  3: []
+  4: []
