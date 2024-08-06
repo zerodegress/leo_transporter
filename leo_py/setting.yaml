@@ -3,7 +3,17 @@ MidpointShelf: [1.4307627841103856, -1.8135082197730317, -38.59299830994354] # �
 MidpointBox: [0.5896508522303354, -1.5910985925072636] # 靠近快递箱的中间点 # 朝向货架：-0.4052048866929701
 
 DobotDefaultPostion: [1,0,165,40,0] # 运动状态机械臂默认位置
-DobotScanPostion: [1,0,165,30,-90] # 检测AprilTag时机械臂位置
+DobotScanPostion: [1,0,165,55,-90] # 检测AprilTag时机械臂位置
+
+AprilTagSetting:
+  X:
+    Distance: 4 # 伸进去的长度里AprilTag
+  Y:
+    MiniCalibration: 7
+    MaxCalibration: 23
+  Z:
+    Hight: 7 # ApirlTag中心到盒子上方的高度
+  
 
 Shelves:
   0:
@@ -31,7 +41,7 @@ Shelves:
     DobotPositionHight: []
     DobotPositionLow: []
 
-Destinations:
+Boxes:
   0: # 抛弃快递箱
     DriverPostion: []
     DobotPosition: []

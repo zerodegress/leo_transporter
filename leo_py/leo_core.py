@@ -3,10 +3,12 @@ import time
 from typing import Tuple
 import math
 import sys
+from pathlib import Path
 
 import roslibpy
 import roslibpy.actionlib
 import roslibpy.tf
+import yaml
 
 LEO_ADDR = "192.168.31.200"
 logging.basicConfig(level=logging.INFO)
@@ -31,9 +33,7 @@ class LEOCore:
         self.apriltag_msg = {} # 格式： {id:{"x": 1.0, "y": 1.0, "z": 1.0}}
 
     def init(self) -> None:
-        """
-        初始化
-        """
+        """初始化"""
         
         # 设置机械臂JUMP模式参数
         self._dobot_set_ptp_jump_params(20, 100)
@@ -41,8 +41,24 @@ class LEOCore:
         self._dobot_init()
 
     # 初始化服务
+    def _load_config(self):
+        """加载配置文件"""
+        with open(Path(__file__).parent / "setting.yaml", mode="r",encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+            #print(json.dumps(config,indent=2))
+
+            self.origin = config["Origin"]
+
+            self.dobot_default_postion = config["DobotDefaultPostion"]
+            self.dobot_scan_postion = config["DobotScanPostion"]
+
+            self.shelves = config["Shelves"]
+            self.boxes = config["Boxes"]
+            self.shelf_aprl = config["ShelfApril"]
+            self.apriltag_setting = config["AprilTagSetting"]
+
     def _drvier_init(self):
-        """"初始化AMCL"""
+        """初始化AMCL"""
         client = roslibpy.Service(self.__ros, "/global_localization", "")
         logging.info("初始化AMCL")
         client.call(roslibpy.ServiceRequest({}))
@@ -65,7 +81,7 @@ class LEOCore:
             logging.info("设置dobot复位成功")
 
     def _apriltag_init(self):
-        """实时监听 AprilTag 信息并更新属性"""
+        """实时监听AprilTag信息并更新属性"""
         def update_info(msg: dict):
             self.apriltag_msg = {}
             for detection  in msg.get("detections"): 
@@ -139,10 +155,7 @@ class LEOCore:
             action_client.dispose()
 
     def _driver_stop_position(self) -> None:
-        """
-        停止小车底盘
-        ！！！goal.cancel()无法使用
-        """
+        """停止小车底盘！！！goal.cancel()无法使用"""
         try:
             talker = roslibpy.Topic(self.__ros, "/move_base/cancel", "actionlib_msgs/GoalID")
             talker.publish(roslibpy.Message({}))
@@ -179,8 +192,9 @@ class LEOCore:
     def _dobot_get_position(self) -> Tuple[float,float,float,float,Tuple[float,float,float]]:
         """
         获取机械臂位置
-        return: x,y,z,r: 位置坐标
-        return: jointAngle: 关节角度
+
+        :return: x,y,z,r: 位置坐标
+        :return: jointAngle: 关节角度
         """
         try:
             client = roslibpy.Service(self.__ros, "/DobotServer/GetPose", "dobot/GetPose")
@@ -202,6 +216,8 @@ class LEOCore:
     
     def _dobot_position_wait(self, expected_x:float, expected_y:float, expected_z:float, expected_r:float) -> None:
         """
+        等待dobot完成移动
+
         :param expected_x: 期望x坐标
         :param expected_y: 期望y坐标
         :param expected_z: 期望z坐标
@@ -220,35 +236,6 @@ class LEOCore:
                 
             time.sleep(0.5)
     
-    def _dobot_shelf_express_catch(self,x:float,y:float,z:float,r:float) -> None:
-        """
-        机械臂抓取货物，并将快递放置在车斗上
-        """
-        self._dobot_set_position(1, x, y, z, r)
-        self._dobot_set_position(1, x, y-50, z, r)
-        self._dobot_set_position(1, x, y-110, z, r)
-        
-        self._dobot_set_position(1, x, y-110, z-10, r)
-        self._dobot_set_suction_cup(True, True)
-        time.sleep(0.5)
-        self._dobot_set_position(1, x, y-50, z, r)
-        self._dobot_set_position(1, x, y, z, r)
-        self._dobot_set_position(*self.DOBOT_DEAFULT_POSITION)
-        self._dobot_set_suction_cup(False, False)
-
-    def _dobot_catch_in_driver(self,num:int) -> None:
-        """
-        机械臂抓取车斗上的快递
-        """
-        self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"], self.EXPRESS_ON_DRIVER_TO_GET["r"])
-        if num == 1:
-            self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"]-87, self.EXPRESS_ON_DRIVER_TO_GET["r"])
-        if num == 2:
-            self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"]-50, self.EXPRESS_ON_DRIVER_TO_GET["r"])
-        time.sleep(0.5)
-        self._dobot_set_suction_cup(True, True)
-        self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"], self.EXPRESS_ON_DRIVER_TO_GET["r"])
-        
     def _dobot_set_position(self,ptpMode:int, x:float, y:float, z:float, r:float = 0.0) -> None:
         """
         设置机械臂位置
@@ -309,10 +296,121 @@ class LEOCore:
             sys.exit()
         else:
             logging.info("设置dobot吸盘成功")
+
+    def _dobot_shelf_express_catch(self,x:float,y:float,z:float,r:float) -> None:
+        """机械臂抓取货物，并将快递放置在车斗上"""
+        self._dobot_set_position(1, x, y, z, r)
+        self._dobot_set_position(2, x, y-50, z, r)
+        self._dobot_set_position(2, x, y-110, z, r)
+        
+        self._dobot_set_position(2, x, y-110, z-10, r)
+        self._dobot_set_suction_cup(True, True)
+        time.sleep(0.5)
+        self._dobot_set_position(2, x, y-50, z, r)
+        self._dobot_set_position(2, x, y, z, r)
+        self._dobot_set_position(*self.DOBOT_DEAFULT_POSITION)
+        self._dobot_set_suction_cup(False, False)
+
+    def _dobot_catch_in_driver(self,num:int) -> None:
+        """机械臂抓取车斗上的快递"""
+        self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"], self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        if num == 1:
+            self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"]-87, self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        if num == 2:
+            self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"]-50, self.EXPRESS_ON_DRIVER_TO_GET["r"])
+        time.sleep(0.5)
+        self._dobot_set_suction_cup(True, True)
+        self._dobot_set_position(self.EXPRESS_ON_DRIVER_TO_GET["ptpMode"], self.EXPRESS_ON_DRIVER_TO_GET["x"], self.EXPRESS_ON_DRIVER_TO_GET["y"], self.EXPRESS_ON_DRIVER_TO_GET["z"], self.EXPRESS_ON_DRIVER_TO_GET["r"])
             
     def _dobot_set_scan_postion(self):
         """AprilTag观察位"""
         self._dobot_set_position(1,0,-200,50,-90)
-        self._dobot_set_position(1,0,-165,30,-90)
+        self._dobot_set_position(1,0,-165,35,-90)
+
+    def _dobot_catch_shelf_with_calibration(self, id: int, is_hight: bool):
+        """
+        抓取快递柜上的快递（AprilTag校准）
+
+        :param id: 货架ID编号
+        :param is_hight: 是否是第二层货架
+        """
+        # 根据货架id获得对应的tagID
+        if is_hight:
+            lt_id, rt_id, _, _ = self.shelf_aprl[id] 
+        else:
+            _, _, lt_id, rt_id = self.shelf_aprl[id]
+        self._dobot_set_scan_postion()
+
+        MAX_TRIES = 5
+        tries = MAX_TRIES
+        while tries > 0:
+            logging.info(f"正在尝试第{MAX_TRIES - tries}次")
+            time.sleep(1)
+            tries -= 1
+            x, y, z, r, _ = self._dobot_get_position()
+            print(x,y,z,r)
+            lt = self.apriltag_msg.get(lt_id, {})
+            rt = self.apriltag_msg.get(rt_id, {})
+            if lt and rt:
+                deviation_x = (lt["y"] + rt["y"]) * leo.APRILTAG_RATE + 50
+                self._dobot_set_position(1,x-deviation_x, y, z, r)
+                logging.info("发现两个AprilTag")
+                break
+            elif lt or rt:
+                if lt:  # 看到左边的标签
+                    if lt["y"] < 0:
+                        logging.info("向x负方向小幅度移动")
+                        self._dobot_set_position(1, x-self.apriltag_setting["Y"]["MiniCalibration"], y, z, r)
+                        continue
+                    if lt["y"] >= 0:
+                        logging.info("向x负方向大幅度移动")
+                        self._dobot_set_position(1, x-self.apriltag_setting["Y"]["MaxCalibration"], y, z, r)
+                        continue
+                else:   # 看到有边的标签
+                    if rt["y"] > 0:
+                        logging.info("向x正方向小幅度移动")
+                        self._dobot_set_position(1, x+self.apriltag_setting["Y"]["MiniCalibration"], y, z, r)
+                        continue
+                    if rt["y"] <= 0:
+                        logging.info("向x正方向大幅度移动")
+                        self._dobot_get_position(1, x+self.apriltag_setting["Y"]["MaxCalibration"], y, z, r)
+                        continue
+            else:
+                logging.error("未发现AprilTag")
+            
+            
+        if tries <= MAX_TRIES - 1:
+            logging.error("超出最大尝试次数")
+
+        x, y, z, r, angle = self._dobot_get_position()
+        lt = self.apriltag_msg.get(lt_id, {})
+        rt = self.apriltag_msg.get(rt_id, {})
+
+        if lt and rt:
+            deviation_z = ((lt["x"] + rt["x"]) * leo.APRILTAG_RATE) / 2 + self.apriltag_setting["X"]["Hight"]
+            deviation_y = ((lt["z"] + rt["z"]) * leo.APRILTAG_RATE) / 2 + self.apriltag_setting["Z"]["Hight"]
+            logging.info(f"发现两个AprilTag，校准后Y：{y + deviation_y:.2f}\t校准后Z：{z + deviation_z:.2f}")
+        elif lt or rt:
+            deviation_z = (lt.get("x", 0) + rt.get("x",0))* leo.APRILTAG_RATE + self.apriltag_setting["X"]
+            logging.warn(f"只发现一个AprilTag，校准后Y：{y + deviation_y:.2f}\t校准后Z：{z + deviation_z:.2f}")
+        else:
+            _, config_y, config_z, _ = (self.shelves[id]["DobotPositionHight"] if is_hight else self.shelves[id]["DobotPositionLow"])
+            
+            logging.error(f"未发现AprilTag，从配置文件读取Y：{config_y}\tZ:{config_z}")
+            deviation_y = config_y - y
+            deviation_z = config_z - z
+        print(f"({x},{y+deviation_y},{z+deviation_z},{angle[0]-90}")
+        # self._dobot_shelf_express_catch(x, y+deviation_y, z+deviation_z, angle[0]-90)
+
+
+    def go_to_box(self,id: int, express_num: int):
+        """运动到目标快递箱，从车斗上取快递并放入快递箱"""
+        logging.info(f"前往目的地{id}")
+        self._driver_set_position(*self.boxes[id]["DriverPostion"])
+        self._dobot_catch_in_driver(express_num)
+        self._dobot_set_position(1, *self.boxes[id]["DobotPosition"])
+        self._dobot_set_suction_cup(False, False) # 释放快递
+        logging.info("投放完毕")
+        self._dobot_set_position(*self.dobot_default_postion)
 
 leo = LEOCore()
