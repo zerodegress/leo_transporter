@@ -3,23 +3,26 @@ MidpointShelf: [1.4307627841103856, -1.8135082197730317, -38.59299830994354] # �
 MidpointBox: [0.5896508522303354, -1.5910985925072636] # 靠近快递箱的中间点 # 朝向货架：-0.4052048866929701
 
 DobotDefaultPostion: [1,0,165,40,0] # 运动状态机械臂默认位置
-DobotScanPostion: [1,0,165,55,-90] # 检测AprilTag时机械臂位置
+DobotScanPostion: [1,0,165,30,-90] # 检测AprilTag时机械臂位置
 
-AprilTagSetting:
+AprilTagSetting: # 以摄像机的XYZ为准
   X:
-    Distance: 4 # 伸进去的长度里AprilTag
+    Height: 7           # ApirlTag中心到盒子上方的高度
   Y:
-    MiniCalibration: 7
-    MaxCalibration: 23
+    MiniCalibration: 7  # 小幅度调整的距离
+    MaxCalibration: 23  # 大幅度跳转的距离
   Z:
-    Hight: 7 # ApirlTag中心到盒子上方的高度
-  
+    Distance: 4         # 伸进去的长度里AprilTag
 
 Shelves:
+  # 0:
+  #   DriverPostion: [2.233085782421353, -2.266407474633343, 136.74852658517617]
+  #   DobotPositionHight: [0, -200, 72, -180]
+  #   DobotPositionLow: [0, -200, -40, -180]
   0:
-    DriverPostion: [2.233085782421353, -2.266407474633343, 136.74852658517617]
-    DobotPositionHight: [0, -200, 72, -180]
-    DobotPositionLow: [0, -200, -40, -180]
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
 
   1: 
     DriverPostion: []
@@ -32,53 +35,88 @@ Shelves:
     DobotPositionLow: []
 
   3:
-    DriverPostion: []
+    DriverPostion: [3.0622305463107007, 0.5653467250754982, -177.37305444138508]
     DobotPositionHight: []
     DobotPositionLow: []
 
   4:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  5:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  6:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  7:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+
+  8:
+    DriverPostion: []
+    DobotPositionHight: []
+    DobotPositionLow: []
+    
+
+  9:
     DriverPostion: []
     DobotPositionHight: []
     DobotPositionLow: []
 
 Boxes:
   0: # 抛弃快递箱
-    DriverPostion: []
-    DobotPosition: []
+    DriverPostion: [3.117365476196766, -0.4206258175425489, 92.38311015398266]
+    DobotPosition: [0, -310, 40, -180]
 
-  1:  
-    DriverPostion: [0.7099572131602425, -0.07013199162875505, -173.9764726483271]
+  1:  # 四川
+    DriverPostion: [0.5422700963668743, -0.5853613552149487, 135.12422496727368]
     DobotPosition: [0, -310,40, -180]
     
 
-  2:
-    DriverPostion: []
-    DobotPosition: []
+  2:  # 河南
+    DriverPostion: [0.16371921159291603, -0.4831846867427806, 90.30072676457554]
+    DobotPosition: [0, -310,40, -180]
 
-  3:
-    DriverPostion: [-0.24497442962139038, 0.6473021978881666, -125.35417699131857]
-    DobotPosition: [0, -260, 40, -180]
+  3:  # 江浙
+    DriverPostion: [-0.5945641170903171, -0.4430570950926801, 90.95355304562361]
+    DobotPosition: [0, -310,40, -180]
 
-  4:
-    DriverPostion: []
-    DobotPosition: []
+  4:  # 福建
+    DriverPostion: [-0.4440839013075073, -0.28604587629789646, 0.3265128073104981]
+    DobotPosition: [0, -310,40, -180]
 
-  5:
-    DriverPostion: []
-    DobotPosition: []
+  5:  # 广东
+    DriverPostion: [-0.4017426114783418, 0.494758745242758, -0.9857152686291843]
+    DobotPosition: [0, -310,40, -180]
 
-  6:
-    DriverPostion: []
-    DobotPosition: []
+  6:  # 安徽
+    DriverPostion: [-0.5323704157463633, 0.7087963781745893, -89.3363359811797]
+    DobotPosition: [0, -310,40, -180]
 
-  7:
-    DriverPostion: []
-    DobotPosition: []
+  7:  # 江苏
+    DriverPostion: [0.2778591651161997, 0.5983425723162874, -89.19717848042558]
+    DobotPosition: [0, -310,40, -180]
 
-# 货架-AprilTag对照表
+  8:  # 湖南
+    DriverPostion: [0.5717271650539986, 0.6926872799937899, -125.862316084054]
+    DobotPosition: [0, -310,40, -180]
+
+# 货架-AprilTag对照表 [左上,右上, 左下,右下] 99表示无（该侧无ApirlTag）
 ShelfApril:
-  0: [2,0,99,99]
-  1: []
-  2: []
-  3: []
-  4: []
+  0: [99,1, 99,11]
+  1: [1,2, 11,12]
+  2: [2,3, 12,13]
+  3: [3,4, 13,14]
+  4: [4,5, 14,15]
+  5: [5,6, 15,16]
+  6: [6,7, 16,17]
+  7: [7,8, 17,18]
+  8: [8,9, 18,19]
+  9: [9,10, 19,20]
